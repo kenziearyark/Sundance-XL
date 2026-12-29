@@ -10,6 +10,10 @@
 # KIT= and THEOS= point at existing copies of Legacy iOS Kit and Theos; otherwise ~/ is tried, then they are downloaded into third_party/.
 set -euo pipefail; PATH=$PATH:/usr/sbin:/sbin
 P=$(cd "$(dirname "$(readlink -f "$0")")" && pwd); cd "$P"; LOGS=$P/work/logs; DONE=$P/work/done
+DEV=${DEVICE:-iPhone6,1}
+BOARD=$(python3 -I device/profiles.py get "$DEV" board)
+NAME=$(python3 -I device/profiles.py get "$DEV" name)
+export DEVICE="$DEV"
 ev() { [ -z "${IOS6_GUI:-}" ] || printf '@@%s\n' "$*"; } # progress for gui/ios6gui.py
 if [ -t 1 ] && [ -z "${IOS6_GUI:-}" ]; then b=$'\e[1m' g=$'\e[32m' r=$'\e[31m' y=$'\e[33m' n=$'\e[0m'; else b= g= r= y= n=; fi
 say() { echo "$b$*$n"; }; good() { echo "  ${g}ok$n      $*"; }; bad() { echo "  ${r}missing$n $*"; MISSING=1; }; note() { echo "  ${y}note$n    $*"; }; die() { echo "$r$*$n" >&2; exit 1; }
@@ -54,17 +58,24 @@ step() {
   else echo; ev step "$s" fail; tail -n 15 "$LOGS/$s.log"; die "This step failed. The whole log: work/logs/$s.log. After fixing the cause run ./ios6 setup again; finished steps are kept."; fi
 }
 result() { case $1 in # a step only counts as done while this file exists
-  skeuse) echo third_party/Skeuse/tools/overlay.py;; kit) echo "$B/gaster";; theos) echo "$THEOS/toolchain/linux/iphone/bin/clang";; venv) echo venv/bin/python;; keys) echo boot/keys.txt;;
-  prepare) echo boot/DeviceTree.img4;; iboot) echo boot/iBEC.full.img4;; kernel) echo boot/kernel.stage3.img4;; sshrd) echo boot/ssh/iBEC.install.img4;; rootfs) echo work/rootfs/image/manifest.txt;; esac; }
+  skeuse) echo third_party/Skeuse/tools/overlay.py;; kit) echo "$B/gaster";; theos) echo "$THEOS/toolchain/linux/iphone/bin/clang";; venv) echo venv/bin/python;;
+  keys) [ "$BOARD" = n51 ] && echo boot/keys.txt || echo "boot/$BOARD/keys.txt";;
+  prepare) [ "$BOARD" = n51 ] && echo boot/DeviceTree.img4 || echo "boot/$BOARD/DeviceTree.img4";;
+  iboot) [ "$BOARD" = n51 ] && echo boot/iBEC.full.img4 || echo "boot/$BOARD/iBEC.full.img4";;
+  kernel) [ "$BOARD" = n51 ] && echo boot/kernel.stage3.img4 || echo "boot/$BOARD/kernel.stage3.img4";;
+  sshrd) [ "$BOARD" = n51 ] && echo boot/ssh/iBEC.install.img4 || echo "boot/ssh/$BOARD/iBEC.install.img4";;
+  rootfs) [ "$BOARD" = n51 ] && echo work/rootfs/image/manifest.txt || echo "work/rootfs/image_$BOARD/manifest.txt";; esac; }
 version() { case $1 in
-  rootfs) cat build-rootfs.sh device/*.* device/calls/* tools/*.py;; kernel) cat build-kernel.sh tools/{make_n51,make_nosep,port_fine,audit_refs}.py;; iboot) cat build-iboot.sh;; prepare) cat prepare.sh tools/fetch.py;; sshrd) cat tools/sshrd.sh prepare.sh;; venv) echo "$PKGS";; *) echo "$SKEUSE $KITREV $CLANG $SDK";; esac | sha1sum | cut -c1-40; }
+  rootfs) cat build-rootfs.sh device/*.py device/*.* device/ipad/*.py device/calls/* tools/*.py;;
+  kernel) cat build-kernel.sh tools/{make_n51,make_nosep,port_fine,audit_refs,port_kernel_a7,make_kernel_a7,audit_refs_a7}.py;;
+  iboot) cat build-iboot.sh;; prepare) cat prepare.sh tools/fetch.py;; sshrd) cat tools/sshrd.sh prepare.sh;; venv) echo "$PKGS";; *) echo "$SKEUSE $KITREV $CLANG $SDK";; esac | sha1sum | cut -c1-40; }
 clone() { # URL FOLDER COMMIT: only that commit, without the history
   [ -d "$2/.git" ] || git init -q "$2"; git -C "$2" cat-file -e "$3^{commit}" 2>/dev/null || git -C "$2" fetch -q --depth 1 "$1" "$3"; git -C "$2" -c advice.detachedHead=false checkout -q "$3"; }
 get() { # URL SHA256 FILE
   echo "$2  $3" | sha256sum -c --status 2>/dev/null && return; curl -fL --retry 3 -sS -o "$3" "$1"; echo "$2  $3" | sha256sum -c --status || { rm -f "$3"; echo "$3: wrong checksum"; return 1; }; }
 theos() { mkdir -p work/dl "$THEOS/toolchain" "$THEOS/sdks"; get "$CLANG" "$CLANGSUM" work/dl/clang.tar.xz; get "$SDK" "$SDKSUM" work/dl/sdk.tar.xz; tar -xf work/dl/clang.tar.xz -C "$THEOS/toolchain"; tar -xf work/dl/sdk.tar.xz -C "$THEOS/sdks"; "$THEOS/toolchain/linux/iphone/bin/clang" --version; ls -d "$THEOS"/sdks/iPhoneOS*.sdk; rm -f work/dl/{clang,sdk}.tar.xz; }
 pyenv() { [ -x venv/bin/python ] || python3 -m venv venv; venv/bin/pip -q install $PKGS; }
-keys() { [ -s boot/keys.txt ] || { mkdir -p boot; (umask 077; python3 -I tools/fwkeys.py 14D27 iBSS iBEC > boot/keys.part); mv boot/keys.part boot/keys.txt; }; }
+keys() { local kf; kf=$(result keys); [ -s "$kf" ] || { mkdir -p "$(dirname "$kf")"; (umask 077; python3 -I tools/fwkeys.py --device "$DEV" 14D27 iBSS iBEC > "$kf.part"); mv "$kf.part" "$kf"; }; }
 
 ipsw() { # "NAME SIZE SHA1 URL"
   local f size sum url; read -r f size sum url <<< "$1"; mkdir -p ipsw "$DONE"; ev dl "$f" "$size"; [ -e "$DONE/$f" ] && [ "$(stat -Lc %s "ipsw/$f" 2>/dev/null)" = "$size" ] && { good "$f"; ev dl "$f" ok; return; }
@@ -84,7 +95,7 @@ setup() {
   step prepare "kernels, Skeuse's release files" ./prepare.sh; step iboot "boot files" ./build-iboot.sh; step kernel "kernel" ./build-kernel.sh; step sshrd "installer ramdisk" tools/sshrd.sh; step rootfs "iOS 6 for the 5s" ./build-rootfs.sh
   say "Ready. Next: ./ios6 install (erases the phone)"
 }
-built() { [ -s work/rootfs/image/manifest.txt ] && [ -s boot/iBEC.full.img4 ] && [ -s boot/kernel.stage3.img4 ]; }
+built() { [ -s "$(result rootfs)" ] && [ -s "$(result iboot)" ] && [ -s "$(result kernel)" ]; }
 
 mode() { "$B/irecovery" -q 2>/dev/null | sed -n 's/^MODE: *//p' | head -1 || true; }
 dfu() { # wait for DFU mode, with instructions
@@ -100,13 +111,13 @@ dfu() { # wait for DFU mode, with instructions
 }
 
 install() {
-  built && [ -s boot/ssh/iBEC.install.img4 ] || die "Run ./ios6 setup first."
-  say "This erases the whole phone: iOS, photos, everything."
-  cat <<'T'
-  - Only the iPhone 5s iPhone6,1 (A1453, A1533) is supported. Other models are refused.
-  - iOS 6 then starts only with this computer (./ios6 boot) after every power-off.
-  - The way back is a full restore to the latest iOS 12 with Finder, iTunes or Legacy iOS Kit.
-  - Turn off "Find My iPhone" first. Charge the phone above half.
+  built && [ -s "$(result sshrd)" ] || die "Run DEVICE=$DEV ./ios6 setup first."
+  say "This erases the whole $NAME ($DEV): iOS, photos, everything."
+  cat <<T
+  - Target device: $NAME ($DEV / $BOARD). Mismatched or unsupported hardware is refused.
+  - Legacy iOS then starts only with this computer (DEVICE=$DEV ./ios6 boot) after every power-off.
+  - The way back is a full restore to the latest supported iOS with Finder, iTunes or Legacy iOS Kit.
+  - Turn off "Find My" first. Charge the device above half.
 T
   ev ask yes; read -r -p "Type yes to go on: " a; [ "$a" = yes ] || die "cancelled, nothing was changed"
   mkdir -p work/flash; trap './usb-ssh.sh undo || true' EXIT

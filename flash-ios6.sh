@@ -1,10 +1,17 @@
 #!/bin/bash
-# Install iOS 6.1.4 on the iPhone 5s as its only OS. ERASES THE WHOLE PHONE. Based on Skeuse tools/flash_skeuse.sh.
+# Install legacy iOS on a supported A7 device as its only OS. ERASES THE WHOLE DEVICE. Based on Skeuse tools/flash_skeuse.sh.
 #   disk0s2 = root (3 GiB, HFS+)   disk0s1 = /private/var (the rest)
+#   DEVICE=iPad4,1 ./flash-ios6.sh [--yes]
 # Run after ./boot-ssh.sh install: run 1 writes the partition table and reboots; boot the ramdisk again; run 2 writes the system.
 set -Eeuo pipefail
 trap 'echo "FAILED at line $LINENO: $BASH_COMMAND" | cut -c1-200; echo "Stop here and send this output."' ERR
-P=$(cd "$(dirname "$0")" && pwd); cd "$P"; . tools/ssh.sh; IMG=$P/work/rootfs/image; W=$P/work/flash/gpt; mkdir -p "$W"
+P=$(cd "$(dirname "$0")" && pwd); cd "$P"; . tools/ssh.sh
+DEV=${DEVICE:-iPhone6,1}
+BOARD=$(python3 -I device/profiles.py get "$DEV" board)
+IDIOM=$(python3 -I device/profiles.py get "$DEV" idiom)
+NAME=$(python3 -I device/profiles.py get "$DEV" name)
+if [ "$BOARD" = "n51" ]; then IMG=$P/work/rootfs/image; W=$P/work/flash/gpt; else IMG=$P/work/rootfs/image_$BOARD; W=$P/work/flash/gpt_$BOARD; fi
+mkdir -p "$W"
 GPT() { python3 -I third_party/Skeuse/tools/skeuse_gpt.py "$@"; }
 YES=
 for arg in "$@"; do
@@ -15,8 +22,10 @@ for arg in "$@"; do
 done
 for t in root.tar data.tar manifest.txt; do [ -s "$IMG/$t" ] || { echo "missing $IMG/$t: run build-rootfs.sh"; exit 1; }; done
 [ -s work/flash/CHECK_OK ] || { echo "storage check not accepted yet (./boot-ssh.sh check, ./disk-check.sh)"; exit 1; }
-echo "verifying the image"; while read -r f _ _ h; do [ "$(sha256sum "$IMG/$f" | cut -d' ' -f1)" = "${h#sha256=}" ] || { echo "$f is damaged"; exit 1; }; done < "$IMG/manifest.txt"
-[ "$(R '/usr/sbin/sysctl -n hw.machine' | tr -d '\r')" = iPhone6,1 ] || { echo "not the iPhone 5s"; exit 1; }
+echo "verifying the image for $NAME ($DEV / $BOARD)"
+while read -r f _ _ h; do [ "$(sha256sum "$IMG/$f" | cut -d' ' -f1)" = "${h#sha256=}" ] || { echo "$f is damaged"; exit 1; }; done < "$IMG/manifest.txt"
+ACTUAL=$(R '/usr/sbin/sysctl -n hw.machine' | tr -d '\r')
+[ "$ACTUAL" = "$DEV" ] || { echo "REFUSING: connected device is '$ACTUAL', expected '$DEV' ($NAME)"; exit 1; }
 R '[ -c /dev/rdisk0 ] && /usr/bin/sw_vers -productVersion' | grep -q '^12\.' || { echo "not the iOS 12 SSH ramdisk"; exit 1; }
 R '/usr/sbin/sysctl -n kern.bootargs' | grep -q 'nand-enable-reformat=1' || { echo "ramdisk is in check mode: use ./boot-ssh.sh install"; exit 1; }
 
@@ -32,12 +41,13 @@ echo "GPT state: $STATE"
 
 case "$STATE" in
 stock|dualboot|replaced)
-  if R /sbin/mount | grep -qE 'disk0s|disk1s'; then echo "a phone volume is mounted in the ramdisk; unmount it first"; exit 1; fi
+  if R /sbin/mount | grep -qE 'disk0s|disk1s'; then echo "a device volume is mounted in the ramdisk; unmount it first"; exit 1; fi
   TS=$(date +%Y%m%d-%H%M%S)
   cp "$W/head.bin" "$W/gpt_${STATE}_${TS}_head.bin"; cp "$W/tail.bin" "$W/gpt_${STATE}_${TS}_tail.bin"
   GPT build "$W/head.bin" clean "$W/new" --root-mib 3072
   if [ "$YES" != "--yes" ]; then
-    echo; echo "This ERASES THE WHOLE PHONE (every OS and all data) and makes it iOS 6 only."
+    echo; echo "WARNING: This ERASES THE WHOLE $NAME ($DEV) — every OS and all data — and installs legacy iOS only."
+    echo "Recovery: restore latest supported iOS via Finder, iTunes, or Legacy iOS Kit."
     read -r -p "Type ERASE to continue: " ans; [ "$ans" = ERASE ] || { echo "cancelled"; exit 1; }
   fi
   # Trial write: put the same bytes back first, so a storage driver that refuses writes fails before the layout changes.
@@ -50,12 +60,12 @@ stock|dualboot|replaced)
   read_gpt
   cmp -s <(tail -c +4097 "$W/head.bin" | head -c 20480) "$W/new/primary.bin" && cmp -s "$W/tail.bin" "$W/new/backup.bin" \
     || { echo "READ-BACK MISMATCH; old GPT is in $W/gpt_${STATE}_${TS}_*.bin. Do not reboot."; exit 1; }
-  echo "clean GPT written and read back. Rebooting; then DFU -> ./boot-ssh.sh install -> ./flash-ios6.sh again."
+  echo "clean GPT written and read back. Rebooting; then DFU -> DEVICE=$DEV ./boot-ssh.sh install -> DEVICE=$DEV ./flash-ios6.sh again."
   R /sbin/reboot || true
   exit 0;;
 clean)
   if [ "$YES" != "--yes" ]; then
-    read -r -p "Layout is ready. This formats both partitions and writes iOS 6. Type ERASE to continue: " ans; [ "$ans" = ERASE ] || { echo "cancelled"; exit 1; }
+    read -r -p "Layout is ready on $NAME ($DEV). This formats both partitions and writes legacy iOS. Type ERASE to continue: " ans; [ "$ans" = ERASE ] || { echo "cancelled"; exit 1; }
   fi
   ;;
 *) echo "unknown GPT layout; refusing"; exit 1;;
@@ -80,7 +90,7 @@ gzip -1 -c "$IMG/root.tar" | R "cd /mnt1 && /usr/bin/gunzip -c | /usr/bin/tar --
 echo "writing data.tar..."
 gzip -1 -c "$IMG/data.tar" | R "cd /mnt2 && /usr/bin/gunzip -c | /usr/bin/tar --numeric-owner -xpf -"
 
-R /bin/sh -s "$NROOT" "$NDATA" <<'EOF'
+R /bin/sh -s "$NROOT" "$NDATA" "$IDIOM" <<'EOF'
 set -e
 X='^\./(\.journal|\.journal_info_block|\.fseventsd|\.Trashes)(/|$)'
 a=$(cd /mnt1 && /usr/bin/find . | /usr/bin/grep -vE "$X"| /usr/bin/wc -l)
@@ -96,21 +106,27 @@ chk /mnt2/Keychains 64:0
 chk /mnt2/wireless 25:25
 C=/mnt1/System/Library/Caches/com.apple.dyld/dyld_shared_cache_armv7s
 want() { v=$(/usr/bin/xxd -s $1 -l $2 -p $C); echo "  cache @$1: $v"; [ "$v" = "$3" ] || { echo "UNEXPECTED CACHE BYTES (want $3)"; exit 1; }; }
-want 47927670 1 40                              # round 4 QuartzCore Shmem
-want 154776048 4 00207047                       # round 5 _sandbox_check
-want 154531576 4 0000a0e1                       # round 5 gettimeofday
-want 153753784 12 48f6b820c0f2b71078447047      # round 6 NXGetLocalArchInfo
-want 48822790 4 002000bf                        # round 6 SecTask
-want 2639952 2 0ad1                             # round 6 IOHIDLib
+if [ "$3" = "pad" ]; then
+  want 156475888 4 00207047                     # iPad 6.1.3 _sandbox_check
+  want 156231416 4 0000a0e1                     # iPad 6.1.3 gettimeofday
+  want 155453624 12 48f6b820c0f2b71078447047    # iPad 6.1.3 NXGetLocalArchInfo
+  want 48822790 4 002000bf                      # iPad 6.1.3 SecTask
+  want 2639952 2 0ad1                           # iPad 6.1.3 IOHIDLib
+else
+  want 47927670 1 40                            # iPhone 6.1.4 round 4 QuartzCore Shmem
+  want 154776048 4 00207047                     # iPhone 6.1.4 round 5 _sandbox_check
+  want 154531576 4 0000a0e1                     # iPhone 6.1.4 round 5 gettimeofday
+  want 153753784 12 48f6b820c0f2b71078447047    # iPhone 6.1.4 round 6 NXGetLocalArchInfo
+  want 48822790 4 002000bf                      # iPhone 6.1.4 round 6 SecTask
+  want 2639952 2 0ad1                           # iPhone 6.1.4 round 6 IOHIDLib
+fi
 /usr/bin/grep -q '^/dev/disk0s1 /private/var hfs' /mnt1/private/etc/fstab || { echo "fstab is not the clean layout"; exit 1; }
 /bin/sync
 /sbin/umount /mnt2 && /sbin/umount /mnt1 && echo unmounted || { echo "umount failed; do NOT reboot"; exit 1; }
 /bin/sync
-# Verify both volumes read-only after umount (fsck_hfs -n never writes). verified
-# volume-header bit via xxd/tr; shortcut: skipped, those binaries are not known to exist on the ramdisk.
 for dev in /dev/rdisk0s2 /dev/rdisk0s1; do
   /sbin/fsck_hfs -n "$dev" || { echo "FSCK VERIFY FAILED on $dev"; exit 1; }
 done
 EOF
-echo "Flashed. Rebooting the ramdisk; then boot with ./boot-ios6.sh full"
+echo "Flashed $NAME ($DEV). Rebooting the ramdisk; then boot with DEVICE=$DEV ./boot-ios6.sh full"
 R /sbin/reboot || true

@@ -1,9 +1,12 @@
 #!/bin/bash
-# Read-only look at the phone's storage. Run after ./boot-ssh.sh check. Mounts nothing, writes nothing to the phone.
+# Read-only look at the device's storage. Run after ./boot-ssh.sh check. Mounts nothing, writes nothing to the device.
 set -euo pipefail
 cd "$(cd "$(dirname "$0")" && pwd)"; . tools/ssh.sh; W=work/flash/check-$(date +%Y%m%d-%H%M%S); mkdir -p "$W"; exec > >(tee "$W/report.txt") 2>&1
 R 'echo ok' | grep -q ok || { echo "no SSH: run ./boot-ssh.sh check first"; exit 1; }
 echo "== ramdisk"; R '/usr/bin/sw_vers; /usr/sbin/sysctl kern.bootargs hw.machine hw.model' || true
+echo "== device check"
+MACH=$(R '/usr/sbin/sysctl -n hw.machine' | tr -d '\r')
+python3 -I device/profiles.py json "$MACH" | head -n 12 || { echo "UNSUPPORTED DEVICE: $MACH"; exit 1; }
 echo "== mounts"; R /sbin/mount
 echo "== disks"; R 'ls -l /dev/disk* /dev/rdisk*' || true
 echo "== storage"; R '/usr/sbin/ioreg -rw0 -c IOMedia | grep -E "\+-o|\"(Size|Preferred Block Size|Content|Writable|BSD Name|Whole)\""' || true

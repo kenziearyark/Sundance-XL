@@ -1,7 +1,44 @@
 #!/bin/bash
-# Builds the staged iOS 6.1.4 tree for the iPhone 5s from the downloaded IPSWs. Touches only work/rootfs.
+# Rebuild the staged legacy iOS rootfs for iPhone6,1 (default) or any A7 iPad (DEVICE=iPad4,1 ...).
 set -euo pipefail
 P=$(cd "$(dirname "$0")" && pwd); cd "$P"; W=work/rootfs; T=third_party/Skeuse/tools; PY=venv/bin/python
+DEV=${DEVICE:-iPhone6,1}
+BOARD=$(python3 -I device/profiles.py get "$DEV" board)
+IDIOM=$(python3 -I device/profiles.py get "$DEV" idiom)
+export THEOS=${THEOS:-$P/third_party/theos}
+
+if [ "$IDIOM" = "pad" ]; then
+  rm -f "$W/image_$BOARD/manifest.txt"
+  [ -d "$W/ios6_ipad/System" ] && [ -s "$W/ios6_ipad_owners.json" ] || { echo "missing $W/ios6_ipad (extract iPad3,5 6.1.3 first)"; exit 1; }
+  [ -d "$W/ios10_ipad/System" ] || { echo "missing $W/ios10_ipad (extract iPad_64bit 10.2.1 first)"; exit 1; }
+  IOS10_DIR="$W/ios10_ipad"
+  if [ "$BOARD" = "j85m" ] || [ "$BOARD" = "j86m" ] || [ "$BOARD" = "j87m" ]; then
+    [ -d "$W/ios10_ipad_touchid/System" ] || { echo "missing $W/ios10_ipad_touchid (extract iPad_64bit_TouchID 10.2.1 first — never use non-TouchID fw for mini 3!)"; exit 1; }
+    IOS10_DIR="$W/ios10_ipad_touchid"
+  fi
+  DDIR="work/device/$BOARD"
+  mkdir -p "$DDIR"
+  device/build.sh "$DDIR/libA5sTouch.dylib"
+  $PY - <<PY
+import json, tarfile
+with tarfile.open("release/skeuse-overlay.tar") as t:
+    man = json.load(t.extractfile("manifest.json"))
+    e = next(x for x in man["entries"] if x["p"] == "usr/lib/libSkeuSECompat.dylib")
+    open("$DDIR/libSkeuSECompat.dylib", "wb").write(t.extractfile(f"blobs/{e['blob']}").read())
+PY
+  rm -rf "$DDIR/gpu"; COMPAT_DYLIB="$P/$DDIR/libSkeuSECompat.dylib" $PY device/build_gpu.py "$IOS10_DIR" "$DDIR/gpu"
+  rm -rf "$DDIR/camera"; $PY device/build_camera.py "$IOS10_DIR" "$DDIR/camera" "$DEV"
+  rm -rf "$DDIR/video"; VIDEO_ALSO_H4=1 $PY device/build_video.py "$IOS10_DIR" "$W/ios6_ipad" "$DDIR/video"
+  mkdir -p "$DDIR/web"; $PY device/build_web.py "$DDIR/web"; $PY device/build_safari.py "$DDIR/libSkeuSECompat.dylib" "$DDIR/web"
+  $PY device/ipad/port_rootfs_ipad.py --model "$DEV" --ios6 "$W/ios6_ipad" --ios6-owners "$W/ios6_ipad_owners.json" \
+      --ios10 "$IOS10_DIR" --stage "$W/stage_$BOARD" --owners "$W/owners_$BOARD.json" --device-dir "$DDIR"
+  $PY $T/build_flash_image.py --no-jb --staging "$P/$W/stage_$BOARD" --owners "$P/$W/owners_$BOARD.json" \
+      --stock-mount "$P/$W/ios6_ipad" --stock-owners "$P/$W/ios6_ipad_owners.json" --out "$P/$W/image_$BOARD"
+  echo "iPad rootfs image ready at $W/image_$BOARD for $DEV ($BOARD)"
+  exit 0
+fi
+
+# ---- Upstream iPhone 5s (iPhone6,1 / n51ap) build path ----
 rm -f $W/image/manifest.txt   # written last: without it the image counts as unfinished
 [ -s $W/ios6_owners.json ] || { rm -rf $W/ios6; $PY tools/extract_ios6.py; $PY $T/hfsx.py extract $W/ios6.dmg $W/ios6 $W/ios6_owners.json; }
 sys10() { # IPSW NAME: unpack the iOS 10.2.1 system image

@@ -1,16 +1,22 @@
 #!/bin/bash
-# Boot the iOS 12 SSH ramdisk on the iPhone 5s and wait for SSH on localhost:2242 (root/alpine).
-#   ./boot-ssh.sh check    storage forced read-only by the driver (nand-readonly=1)
-#   ./boot-ssh.sh install  storage writable; booting alone writes nothing
+# Boot the iOS 12 SSH ramdisk on a supported A7 device and wait for SSH on localhost:2242 (root/alpine).
+#   ./boot-ssh.sh check [MODEL|BOARD]    storage forced read-only by the driver (nand-readonly=1)
+#   ./boot-ssh.sh install [MODEL|BOARD]  storage writable; booting alone writes nothing
 set -euo pipefail
-P=$(cd "$(dirname "$0")" && pwd); K=${KIT:-$HOME/Legacy-iOS-Kit}; B=$K/bin/linux/x86_64; M=${1:-check}; cd "$P/boot/ssh"
-case $M in check|install) ;; *) echo "usage: $0 check|install"; exit 1;; esac
-for f in iBSS iBEC.$M RestoreRamdisk DeviceTree Trustcache Kernelcache; do [ -s $f.img4 ] || { echo "missing boot/ssh/$f.img4"; exit 1; }; done
+P=$(cd "$(dirname "$0")" && pwd)
+K=${KIT:-$P/third_party/Legacy-iOS-Kit}; [ -x "$K/bin/linux/x86_64/irecovery" ] || K=$HOME/Legacy-iOS-Kit
+B=$K/bin/linux/x86_64; M=${1:-check}; WANT=${2:-${DEVICE:-}}
+case $M in check|install) ;; *) echo "usage: $0 check|install [MODEL|BOARD]"; exit 1;; esac
 lsmod | grep -q '^apple_mfi_fastcharge' && { echo "run: sudo modprobe -r apple_mfi_fastcharge"; exit 1; }
+q=$("$B/irecovery" -q 2>&1 || true); echo "$q" | grep -E '^(MODE|PRODUCT|MODEL|CPID|BDID):' || true
+grep -q 'MODE: DFU' <<<"$q" || { echo "The device is not in DFU mode."; exit 1; }
+DEV=$(python3 -I "$P/device/profiles.py" match-irecovery ${WANT:+"$WANT"} <<<"$q")
+BOARD=$(python3 -I "$P/device/profiles.py" get "$DEV" board)
+NAME=$(python3 -I "$P/device/profiles.py" get "$DEV" name)
+if [ "$BOARD" = "n51" ]; then cd "$P/boot/ssh"; else cd "$P/boot/ssh/$BOARD"; fi
+for f in iBSS iBEC.$M RestoreRamdisk DeviceTree Trustcache Kernelcache; do [ -s $f.img4 ] || { echo "missing $PWD/$f.img4"; exit 1; }; done
 "$P/usb-ssh.sh"   # ask for sudo now, not in the middle
-q=$("$B/irecovery" -q 2>&1 || true); echo "$q" | grep -E '^(MODE|PRODUCT|MODEL|CPID):' || true
-grep -q 'MODE: DFU' <<<"$q" || { echo "The phone is not in DFU mode."; exit 1; }
-grep -qi 'CPID: 0x8960' <<<"$q" && grep -qi 'n51ap' <<<"$q" || { echo "Not an iPhone6,1 (n51ap), refusing."; exit 1; }
+echo "Verified DFU target: $NAME ($DEV / $BOARD)"
 "$B/gaster" pwn; "$B/gaster" reset
 echo "[1/6] iBSS"; "$B/irecovery" -f iBSS.img4; sleep 3
 echo "[2/6] iBEC ($M)"; "$B/irecovery" -f iBEC.$M.img4
