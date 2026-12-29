@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="46 26 604 620" role="img" aria-label="Sundance">
-<mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="700" height="700"><rect width="700" height="700" fill="#fff"/>
-<g fill="none" stroke="#000" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
-<path d="M283 310V361M412 310V361" stroke-width="10"/><path d="M272 452C286 466 328 462 347.500 443C367 462 409 466 423 452M312 461C316 522 379 522 383 461M347.500 428V443"/>
-<path d="M140 531L176 501M170 577L201 546M519 501L540 522M495 546L516 567" stroke-width="8"/></g><ellipse cx="347.500" cy="425" rx="12" ry="7"/></mask>
-<g fill="#fff"><path mask="url(#m)" d="M350 210C385 209 415 184 460 184C505 184 545 206 571 241C533 264 510 305 510 352C510 408 540 456 587 476C575 515 555 550 533 578C510 607 490 629 455 629C420 629 400 607 360 607C320 607 298 632 262 632C222 632 195 598 172 565C130 505 106 430 106 360C106 250 175 186 250 186C290 186 315 211 350 210Z"/>
-<path d="M347 176C342 105 395 45 464 41C470 110 420 180 347 176Z"/>
-<path fill-rule="evenodd" stroke="#fff" stroke-width="6" stroke-linejoin="round" d="M71 53L213 157L120 215ZM94 95L168 171L120 210Z"/><path fill-rule="evenodd" stroke="#fff" stroke-width="6" stroke-linejoin="round" d="M624 53L482 157L575 215ZM601 95L527 171L575 210Z"/></g></svg>
