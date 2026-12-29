@@ -37,5 +37,11 @@ for new, old, sw in (("H264H6", "H264H2", "H264SW"), ("MP4VH6", "MP4VH2", "MP4VS
     q = VD + old + ".videodecoder"; lib("a5s_vdec.c", tmp + q, q, f"-DNEW={new}", f"-DNEWREG={new}Register", f"-DOLD={sw}", f"-DREG={old}Register", libs=("-framework", "IOKit", "-framework", "CoreFoundation"))
     assert b"libA5sVideo" not in open(STAGE + q, "rb").read() and b"H264H6Register" not in open(STAGE + q, "rb").read() and b"MP4VH6Register" not in open(STAGE + q, "rb").read(), "STAGE already has the front doors: build from a fresh one"
     shutil.copy(STAGE + q, tmp + VD + sw + ".videodecoder")
+if os.environ.get("VIDEO_ALSO_H4") == "1":   # iPad 6.1.3 (A6X) may load H264H4/MP4VH4 instead of H264H2/MP4VH2
+    for new, old, sw in (("H264H6", "H264H4", "H264SW4"), ("MP4VH6", "MP4VH4", "MP4VSW4")):
+        q = VD + old + ".videodecoder"
+        if not os.path.exists(STAGE + q): continue
+        lib("a5s_vdec.c", tmp + q, q, f"-DNEW={new}", f"-DNEWREG={new}Register", f"-DOLD={sw}", f"-DREG={old}Register", libs=("-framework", "IOKit", "-framework", "CoreFoundation"))
+        shutil.copy(STAGE + q, tmp + VD + sw + ".videodecoder")
 for t in ("System", "usr"): shutil.copytree(tmp + "/" + t, FINAL + "/" + t, dirs_exist_ok=True)
 print("built into", FINAL)

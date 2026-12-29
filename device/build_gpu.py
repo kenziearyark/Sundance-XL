@@ -71,7 +71,7 @@ for _, p in X.GLES10_TARGETS:
 D = P + "/device"; U = tmp + "/usr/"; os.makedirs(U + "lib"); os.makedirs(U + "libexec")
 def run(*a): subprocess.run(a, check=True)
 run(BIN + "/clang", "-target", "armv7s-apple-ios6.0", "-isysroot", SDK, "-O2", "-fblocks", "-fno-stack-protector", "-Wall", "-Wno-incompatible-sysroot", "-c", D + "/a5s_gpu.c", "-o", "s.o")
-C = P + "/work/rootfs/stage/usr/lib/libSkeuSECompat.dylib"
+C = os.environ.get("COMPAT_DYLIB", P + "/work/rootfs/stage/usr/lib/libSkeuSECompat.dylib")
 run(BIN + "/ld", "-arch", "armv7s", "-dylib", "-ios_version_min", "6.0", "-compatibility_version", "1.0", "-current_version", "1.0", "-install_name", SHIM.decode(), "-o", U + "lib/libA5sGPU.dylib", "s.o", "-syslibroot", SDK, "-lSystem", "-reexport_library", C)
 run(BIN + "/clang", "-target", "arm64-apple-ios10.0", "-isysroot", SDK, "-O2", "-Wall", "-Wno-incompatible-sysroot", "-c", D + "/a5s_glcd.c", "-o", "d.o")
 run(BIN + "/ld", "-arch", "arm64", "-ios_version_min", "10.0", "-bind_at_load", "-e", "_main", "-syslibroot", SDK, "-o", U + "libexec/a5s_glcd", "d.o", "-lSystem")
