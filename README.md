@@ -1,10 +1,10 @@
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/logo-dark.svg"><img src="docs/img/logo.svg" width="150" alt="Sundance"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/logo.png"><img src="docs/img/logo.png" width="150" alt="Sundance HD"></picture></p>
 
 <h1 align="center">Sundance</h1>
 
-<p align="center"><b>iOS 6 on the iPhone 5s</b></p>
+<p align="center"><b>iOS 6 on your A7 iPad devices</b></p>
 
-iOS 6.1.4 running natively on the iPhone 5s, a phone that shipped with iOS 7.
+iOS 6.1.4 running natively on a A7 iPad, a device that shipped with iOS 7.
 
 [Русская версия](README.ru.md) · [Status in detail](docs/STATUS.md) · [How the port works](docs/PORT.md) · [Manual steps](docs/MANUAL.md)
 
