@@ -26,7 +26,12 @@ case $M in
 esac
 KC=kernel.$M.img4
 for f in iBSS.img4 $IB DeviceTree.img4 "$KC" $RD; do [ -s "$f" ] || { echo "missing $PWD/$f"; exit 1; }; done
-"$B/gaster" pwn; "$B/gaster" reset
+if grep -q 'PWND:' <<<"$q"; then
+  echo "Already pwned; resetting DFU state..."
+  "$B/gaster" reset
+else
+  "$B/gaster" pwn; "$B/gaster" reset
+fi
 echo "[1/4] iBSS"; "$B/irecovery" -f iBSS.img4; sleep 3
 echo "[2/4] iBEC"; "$B/irecovery" -f $IB
 for i in $(seq 60); do "$B/irecovery" -q 2>/dev/null | grep -q 'MODE: Recovery' && break; [ "$i" = 60 ] && { echo "iBEC did not come up; replug the cable and retry from DFU"; exit 1; }; sleep 1; done; sleep 2

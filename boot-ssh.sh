@@ -17,7 +17,12 @@ if [ "$BOARD" = "n51" ]; then cd "$P/boot/ssh"; else cd "$P/boot/ssh/$BOARD"; fi
 for f in iBSS iBEC.$M RestoreRamdisk DeviceTree Trustcache Kernelcache; do [ -s $f.img4 ] || { echo "missing $PWD/$f.img4"; exit 1; }; done
 "$P/usb-ssh.sh"   # ask for sudo now, not in the middle
 echo "Verified DFU target: $NAME ($DEV / $BOARD)"
-"$B/gaster" pwn; "$B/gaster" reset
+if grep -q 'PWND:' <<<"$q"; then
+  echo "Already pwned; resetting DFU state..."
+  "$B/gaster" reset
+else
+  "$B/gaster" pwn; "$B/gaster" reset
+fi
 echo "[1/6] iBSS"; "$B/irecovery" -f iBSS.img4; sleep 3
 echo "[2/6] iBEC ($M)"; "$B/irecovery" -f iBEC.$M.img4
 for i in $(seq 60); do "$B/irecovery" -q 2>/dev/null | grep -q 'MODE: Recovery' && break; [ "$i" = 60 ] && { echo "iBEC did not come up; replug and retry from DFU"; exit 1; }; sleep 1; done; sleep 2
