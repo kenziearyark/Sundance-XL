@@ -1,6 +1,6 @@
-# Sundance-XL Engineering Worklog & AI Handoff Guide
+# Sundance-XL Engineering Worklog
 
-Complete, chronological handoff document so any engineer or AI can resume Sundance-XL with zero lost context. No private device identifiers (ECID/serial), copyrighted Apple firmware, or decryption keys are included.
+Complete, chronological handoff document so any engineer can resume Sundance-XL with zero lost context. No private device identifiers (ECID/serial), copyrighted Apple firmware, or decryption keys are included.
 
 ---
 
