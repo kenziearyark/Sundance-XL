@@ -78,6 +78,102 @@ OVERLAY_EXTRACT = (
     "private/var/Keychains/TrustStore.sqlite3",
     "System/Library/LaunchDaemons/com.skeuse.tlsd.plist",
     "System/Library/LaunchDaemons/com.skeuse.webd2.plist",
+    # POSIX shell + coreutils needed by a5s_wifi_dhcp.sh, sshd-keygen-wrapper, and SSH sessions
+    "bin/bash",
+    "bin/cat",
+    "bin/chgrp",
+    "bin/chmod",
+    "bin/chown",
+    "bin/cp",
+    "bin/date",
+    "bin/dd",
+    "bin/echo",
+    "bin/egrep",
+    "bin/false",
+    "bin/fgrep",
+    "bin/grep",
+    "bin/gunzip",
+    "bin/gzip",
+    "bin/kill",
+    "bin/ln",
+    "bin/ls",
+    "bin/mkdir",
+    "bin/mktemp",
+    "bin/mv",
+    "bin/ping",
+    "bin/pwd",
+    "bin/readlink",
+    "bin/rm",
+    "bin/rmdir",
+    "bin/sed",
+    "bin/sleep",
+    "bin/stty",
+    "bin/sync",
+    "bin/tar",
+    "bin/touch",
+    "bin/true",
+    "bin/uname",
+    "sbin/dmesg",
+    "sbin/reboot",
+    "usr/sbin/sysctl",
+    "usr/bin/basename",
+    "usr/bin/cut",
+    "usr/bin/df",
+    "usr/bin/dirname",
+    "usr/bin/du",
+    "usr/bin/env",
+    "usr/bin/find",
+    "usr/bin/head",
+    "usr/bin/hostname",
+    "usr/bin/id",
+    "usr/bin/killall",
+    "usr/bin/openssl",
+    "usr/bin/scp",
+    "usr/bin/sftp",
+    "usr/bin/ssh",
+    "usr/bin/ssh-keygen",
+    "usr/bin/stat",
+    "usr/bin/tail",
+    "usr/bin/tee",
+    "usr/bin/tr",
+    "usr/bin/uptime",
+    "usr/bin/wc",
+    "usr/bin/which",
+    "usr/bin/whoami",
+    "usr/bin/xargs",
+    # OpenSSH daemon & libs (plus bash readline/ncurses and PAM modules)
+    "usr/lib/libreadline.6.0.dylib",
+    "usr/lib/libhistory.6.0.dylib",
+    "usr/lib/libncurses.5.dylib",
+    "usr/lib/libcrypto.0.9.8.dylib",
+    "usr/lib/libssl.0.9.8.dylib",
+    "usr/lib/libpam.1.dylib",
+    "usr/lib/pam/pam_deny.so",
+    "usr/lib/pam/pam_nologin.so",
+    "usr/lib/pam/pam_permit.so",
+    "usr/lib/pam/pam_rootok.so",
+    "usr/lib/pam/pam_unix.so",
+    "usr/libexec/sftp-server",
+    "usr/libexec/sshd-keygen-wrapper",
+    "usr/sbin/sshd",
+    "private/etc/pam.d/sshd",
+    "private/etc/ssh/moduli",
+    "private/etc/ssh/ssh_config",
+    "private/etc/ssh/sshd_config",
+    "System/Library/LaunchDaemons/com.openssh.sshd.plist",
+)
+OVERLAY_SYMLINKS = (
+    ("bin/sh", "bash"),
+    ("sbin/halt", "reboot"),
+    ("usr/bin/false", "/bin/false"),
+    ("usr/bin/true", "/bin/true"),
+    ("usr/lib/libcrypto.dylib", "libcrypto.0.9.8.dylib"),
+    ("usr/lib/libssl.dylib", "libssl.0.9.8.dylib"),
+    ("usr/lib/libpam.dylib", "libpam.1.dylib"),
+    ("usr/lib/libreadline.6.dylib", "libreadline.6.0.dylib"),
+    ("usr/lib/libreadline.dylib", "libreadline.6.0.dylib"),
+    ("usr/lib/libhistory.6.dylib", "libhistory.6.0.dylib"),
+    ("usr/lib/libhistory.dylib", "libhistory.6.0.dylib"),
 )
 
 # Keep coreaudio! Only strip actual cellular/telephony keys:
@@ -178,11 +274,15 @@ def main() -> None:
         by_path = {e["p"]: e for e in man["entries"]}
         for rel in OVERLAY_EXTRACT:
             e = by_path.get(rel)
-            if not e or e["how"] != "whole":
+            if not e or e.get("how") != "whole":
                 raise SystemExit(f"overlay missing expected whole entry: {rel}")
             data = tf.extractfile(f"blobs/{e['blob']}").read()
             assert hashlib.sha1(data).hexdigest() == e["h"], f"overlay hash mismatch: {rel}"
             put(rel, data, e["m"] & 0o7777, e["u"], e["g"])
+        for d_rel in ("private/etc/pam.d", "private/etc/ssh", "usr/lib/pam", "usr/share/skeuse"):
+            own.setdefault(d_rel, [0, 0, 0o755, stat.S_IFDIR])
+        for rel, tgt in OVERLAY_SYMLINKS:
+            link(rel, tgt)
         # dyld64 from ios10_ipad/usr/lib/dyld + overlay SKZ1 delta
         e64 = by_path["usr/lib/dyld64"]
         dyld64 = sk_overlay.apply_delta(open(T("usr/lib/dyld"), "rb").read(), tf.extractfile(f"blobs/{e64['blob']}").read())
@@ -304,24 +404,43 @@ def main() -> None:
 
     # 6. Bluetooth (BCM4324B5 HCD from iPad BlueTool + DT product-id scripts)
     print(f"[6/12] Installing BCM4324B5 Bluetooth firmware ({prof.bt_hcd_prefix}) ...")
+    bt = open(T("usr/sbin/BlueTool"), "rb").read()
+    hcd_blobs: list[tuple[str, bytes]] = []
     if prof.bt_hcd_prefix in BLUETOOL_HCD_4324B5:
-        bt = open(T("usr/sbin/BlueTool"), "rb").read()
-        hcds = BLUETOOL_HCD_4324B5[prof.bt_hcd_prefix]
-        for fname, off, ln, sha_pre in hcds:
+        for fname, off, ln, sha_pre in BLUETOOL_HCD_4324B5[prof.bt_hcd_prefix]:
             blob = bt[off:off + ln]
             assert hashlib.sha256(blob).hexdigest().startswith(sha_pre), f"{fname}: BlueTool hash mismatch"
+            hcd_blobs.append((fname, blob))
+    else:
+        # Dynamic ARM64 BlueTool extraction fallback (e.g. TouchID mini 3 Villard HCDs).
+        out = subprocess.run(
+            [sys.executable, os.path.join(HERE, "extract_bluetool_hcd.py"), T("usr/sbin/BlueTool"), prof.bt_product_id],
+            capture_output=True, text=True, check=True,
+        ).stdout.splitlines()
+        for line in out:
+            toks = line.split()
+            if len(toks) == 6 and toks[3].startswith("off=") and toks[4].startswith("len=") and toks[5].startswith("sha256="):
+                fname = toks[2]
+                off = int(toks[3][4:], 16)
+                ln = int(toks[4][4:])
+                sha_pre = toks[5][7:]
+                blob = bt[off:off + ln]
+                assert hashlib.sha256(blob).hexdigest().startswith(sha_pre), f"{fname}: dynamic BlueTool hash mismatch"
+                hcd_blobs.append((fname, blob))
+        if not hcd_blobs:
+            warn.append(f"{prof.model}: BlueTool HCD for {prof.bt_hcd_prefix} ({prof.bt_product_id}) not found")
+    if hcd_blobs:
+        for fname, blob in hcd_blobs:
             put(f"private/etc/bluetool/{fname}", blob)
         sl = "bcm -s 0x01,0x00,0x00,0x01,0x01,0x00,0x01,0x00,0x00,0x00,0x00,0x01"
         bd = "private/etc/bluetool"
         put(f"{bd}/{prof.bt_product_id}.boot.script", (
             f"device -D\nwake on\npower off\nmsleep 100\npower on\nmsleep 100\nhci reset\nbcm -B\nmsleep 200\n"
-            f"bcm -w /etc/bluetool/{hcds[0][0]}\nmsleep 200\ndevice -s 115200\nmsleep 200\nbcm -B\nmsleep 200\n"
+            f"bcm -w /etc/bluetool/{hcd_blobs[0][0]}\nmsleep 200\ndevice -s 115200\nmsleep 200\nbcm -B\nmsleep 200\n"
             f"hci reset\nbcm -A\nbcm -N\n{sl}\nmsleep 200\nquit\n"
         ).encode())
         put(f"{bd}/{prof.bt_product_id}.init.script", b"quit\n")
         put(f"{bd}/{prof.bt_product_id}.deepsleep.script", f"device -D -S\nwake on\nhci reset\n{sl}\nwake off\nquit\n".encode())
-    else:
-        warn.append(f"{prof.model}: BlueTool HCD for {prof.bt_hcd_prefix} (TouchID IPSW) not yet extracted")
     # Inject libSkeuSEBTFix into BTServer (same as Skeuse)
     bt_pl_rel = f"{LD}/com.apple.BTServer.plist"
     bt_pl = plistlib.load(open(S(bt_pl_rel), "rb"))

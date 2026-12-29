@@ -78,7 +78,7 @@ def test_dfu_matching_and_refusal():
 
 
 def test_boot_and_kernel_artifacts():
-    print("[3/6] Testing built boot chains and kernel stage1-3 img4 artifacts ...")
+    print("[3/6] Testing built boot chains, SSHRDs, and kernel stage1-3 img4 artifacts ...")
     for m in ("iPad4,1", "iPad4,4", "iPad4,7"):
         p = profiles.resolve(m)
         bdir = os.path.join(ROOT, "boot", p.board)
@@ -96,6 +96,21 @@ def test_boot_and_kernel_artifacts():
         assert b"rd=md0" in ib_md0
         assert b"radar_20804515=0 -use_hwpagesize" in ib_full
         assert b"rd=disk0s2" in ib_full
+        # Confirm SSHRD IMG4 artifacts if built
+        sdir = os.path.join(ROOT, "boot", "ssh", p.board)
+        if os.path.isdir(sdir):
+            for fn in ("iBSS.img4", "iBEC.check.img4", "iBEC.install.img4", "DeviceTree.img4",
+                       "Trustcache.img4", "Kernelcache.img4", "RestoreRamdisk.img4"):
+                fp = os.path.join(sdir, fn)
+                assert os.path.isfile(fp) and os.path.getsize(fp) > 1024, f"missing/tiny {fp}"
+                if os.path.exists(IMG4TOOL):
+                    r = run(IMG4TOOL, fp, check=False)
+                    assert r.returncode == 0, f"img4tool failed on {fp}: {r.stderr}"
+            assert b"nand-readonly=1" in open(os.path.join(sdir, "iBEC.check.img4"), "rb").read()
+            assert b"nand-enable-reformat=1" in open(os.path.join(sdir, "iBEC.install.img4"), "rb").read()
+            sshrd_msg = " + SSHRD(7)"
+        else:
+            sshrd_msg = ""
         # Confirm IM4P payload round-trip integrity on stage3
         r = run(PY, "-c", f"""
 import pyimg4
@@ -107,7 +122,7 @@ raw = open({os.path.join(ROOT, 'work/v2', p.kernel_group + '.stage3.raw')!r}, 'r
 assert bytes(q.payload.data) == raw or bytes(q.payload.data) + bytes(q.payload.extra) == raw
 """)
         assert r.returncode == 0
-        print(f"  PASS: {m} ({p.board_ap}) boot/kernel img4 + boot-args + KPP verified")
+        print(f"  PASS: {m} ({p.board_ap}) boot/kernel img4 + boot-args + KPP{sshrd_msg} verified")
 
 
 def test_patch_dsc_safety():
@@ -166,6 +181,16 @@ def test_staged_ipad_image():
                 "usr/libexec/wifiFirmwareLoaderLegacy",
                 "usr/libexec/skeuse_webd2",
                 "usr/libexec/skeuse_tlsd",
+                "bin/bash",
+                "bin/sh",
+                "bin/sleep",
+                "bin/date",
+                "usr/sbin/sshd",
+                "usr/libexec/sshd-keygen-wrapper",
+                "usr/libexec/sftp-server",
+                "private/etc/ssh/sshd_config",
+                "private/etc/pam.d/sshd",
+                "System/Library/LaunchDaemons/com.openssh.sshd.plist",
                 "Library/MobileSubstrate/DynamicLibraries/libA5sSafari.dylib",
                 "System/Library/LaunchDaemons.a5s-off/com.apple.softwareupdateservicesd.plist",
             ]
