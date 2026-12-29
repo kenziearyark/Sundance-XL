@@ -48,24 +48,24 @@ import profiles  # noqa: E402
 from camera_720p import fix as camera_720p_fix  # noqa: E402
 import overlay as sk_overlay  # noqa: E402
 
-# Verified verbatim from ios10_ipad/usr/sbin/BlueTool ARM64 disassembly (0x100016460..0x100016a80).
-BLUETOOL_HCD_4324B5 = {
-    "Syrah": (
-        ("BCM4324B5_14.2.756.1335_Syrah_OS_MUR_20160926.hcd", 0x3b07b0, 61674, "ef35dea653526412"),
-        ("BCM4324B5_14.2.756.1336_Syrah_OS_USI_20160926.hcd", 0x3bf89b, 61674, "0d448e0b7261b4fc"),
-    ),
-    "Dureza": (
-        ("BCM4324B5_14.2.756.1325_Dureza_OS_MUR_20160926.hcd", 0x3f8192, 61676, "8f28112953bf1006"),
-        ("BCM4324B5_14.2.756.1326_Dureza_OS_USI_20160926.hcd", 0x40727f, 61676, "7d73b896ad0ed544"),
-    ),
-    "Vidal": (
-        ("BCM4324B5_14.2.756.1339_Vidal_OS_MUR_20160926.hcd", 0x45dd1a, 61675, "4712466166f3c536"),
-        ("BCM4324B5_14.2.756.1340_Vidal_OS_USI_20160926.hcd", 0x46ce06, 61675, "8ddbe79a55f74b22"),
-    ),
-    "Seyval": (
-        ("BCM4324B5_14.2.756.1329_Seyval_OS_MUR_20160926.hcd", 0x47bef2, 61676, "0dc19baea72bc718"),
-        ("BCM4324B5_14.2.756.1330_Seyval_OS_USI_20160926.hcd", 0x48afdf, 61676, "d7d3912a8a7053d0"),
-    ),
+# Pinned SHA-256 prefixes verified from iPad_64bit & iPad_64bit_TouchID 10.2.1 BlueTool (offsets resolved dynamically).
+BLUETOOL_HCD_SHA256 = {
+    "Syrah": {
+        "BCM4324B5_14.2.756.1335_Syrah_OS_MUR_20160926.hcd": (61674, "ef35dea653526412"),
+        "BCM4324B5_14.2.756.1336_Syrah_OS_USI_20160926.hcd": (61674, "0d448e0b7261b4fc"),
+    },
+    "Dureza": {
+        "BCM4324B5_14.2.756.1325_Dureza_OS_MUR_20160926.hcd": (61676, "8f28112953bf1006"),
+        "BCM4324B5_14.2.756.1326_Dureza_OS_USI_20160926.hcd": (61676, "7d73b896ad0ed544"),
+    },
+    "Vidal": {
+        "BCM4324B5_14.2.756.1339_Vidal_OS_MUR_20160926.hcd": (61675, "4712466166f3c536"),
+        "BCM4324B5_14.2.756.1340_Vidal_OS_USI_20160926.hcd": (61675, "8ddbe79a55f74b22"),
+    },
+    "Seyval": {
+        "BCM4324B5_14.2.756.1329_Seyval_OS_MUR_20160926.hcd": (61676, "0dc19baea72bc718"),
+        "BCM4324B5_14.2.756.1330_Seyval_OS_USI_20160926.hcd": (61676, "d7d3912a8a7053d0"),
+    },
 }
 
 # Cross-platform files extracted from release/skeuse-overlay.tar (never iPhone apps/plists/caches!).
@@ -405,42 +405,40 @@ def main() -> None:
     # 6. Bluetooth (BCM4324B5 HCD from iPad BlueTool + DT product-id scripts)
     print(f"[6/12] Installing BCM4324B5 Bluetooth firmware ({prof.bt_hcd_prefix}) ...")
     bt = open(T("usr/sbin/BlueTool"), "rb").read()
+    pinned = BLUETOOL_HCD_SHA256.get(prof.bt_hcd_prefix, {})
+    out = subprocess.run(
+        [sys.executable, os.path.join(HERE, "extract_bluetool_hcd.py"), T("usr/sbin/BlueTool"), prof.bt_product_id],
+        capture_output=True, text=True, check=True,
+    ).stdout.splitlines()
     hcd_blobs: list[tuple[str, bytes]] = []
-    if prof.bt_hcd_prefix in BLUETOOL_HCD_4324B5:
-        for fname, off, ln, sha_pre in BLUETOOL_HCD_4324B5[prof.bt_hcd_prefix]:
+    for line in out:
+        toks = line.split()
+        if len(toks) == 6 and toks[3].startswith("off=") and toks[4].startswith("len=") and toks[5].startswith("sha256="):
+            fname = toks[2]
+            off = int(toks[3][4:], 16)
+            ln = int(toks[4][4:])
+            sha_pre = toks[5][7:]
             blob = bt[off:off + ln]
-            assert hashlib.sha256(blob).hexdigest().startswith(sha_pre), f"{fname}: BlueTool hash mismatch"
-            hcd_blobs.append((fname, blob))
-    else:
-        # Dynamic ARM64 BlueTool extraction fallback (e.g. TouchID mini 3 Villard HCDs).
-        out = subprocess.run(
-            [sys.executable, os.path.join(HERE, "extract_bluetool_hcd.py"), T("usr/sbin/BlueTool"), prof.bt_product_id],
-            capture_output=True, text=True, check=True,
-        ).stdout.splitlines()
-        for line in out:
-            toks = line.split()
-            if len(toks) == 6 and toks[3].startswith("off=") and toks[4].startswith("len=") and toks[5].startswith("sha256="):
-                fname = toks[2]
-                off = int(toks[3][4:], 16)
-                ln = int(toks[4][4:])
-                sha_pre = toks[5][7:]
-                blob = bt[off:off + ln]
+            if pinned:
+                assert fname in pinned, f"unexpected HCD {fname} for {prof.bt_hcd_prefix}"
+                exp_ln, exp_sha = pinned[fname]
+                assert ln == exp_ln and hashlib.sha256(blob).hexdigest().startswith(exp_sha), f"{fname}: BlueTool pinned hash/len mismatch"
+            else:
                 assert hashlib.sha256(blob).hexdigest().startswith(sha_pre), f"{fname}: dynamic BlueTool hash mismatch"
-                hcd_blobs.append((fname, blob))
-        if not hcd_blobs:
-            warn.append(f"{prof.model}: BlueTool HCD for {prof.bt_hcd_prefix} ({prof.bt_product_id}) not found")
-    if hcd_blobs:
-        for fname, blob in hcd_blobs:
-            put(f"private/etc/bluetool/{fname}", blob)
-        sl = "bcm -s 0x01,0x00,0x00,0x01,0x01,0x00,0x01,0x00,0x00,0x00,0x00,0x01"
-        bd = "private/etc/bluetool"
-        put(f"{bd}/{prof.bt_product_id}.boot.script", (
-            f"device -D\nwake on\npower off\nmsleep 100\npower on\nmsleep 100\nhci reset\nbcm -B\nmsleep 200\n"
-            f"bcm -w /etc/bluetool/{hcd_blobs[0][0]}\nmsleep 200\ndevice -s 115200\nmsleep 200\nbcm -B\nmsleep 200\n"
-            f"hci reset\nbcm -A\nbcm -N\n{sl}\nmsleep 200\nquit\n"
-        ).encode())
-        put(f"{bd}/{prof.bt_product_id}.init.script", b"quit\n")
-        put(f"{bd}/{prof.bt_product_id}.deepsleep.script", f"device -D -S\nwake on\nhci reset\n{sl}\nwake off\nquit\n".encode())
+            hcd_blobs.append((fname, blob))
+    if not hcd_blobs:
+        raise SystemExit(f"{prof.model}: BlueTool HCD for {prof.bt_hcd_prefix} ({prof.bt_product_id}) not found")
+    for fname, blob in hcd_blobs:
+        put(f"private/etc/bluetool/{fname}", blob)
+    sl = "bcm -s 0x01,0x00,0x00,0x01,0x01,0x00,0x01,0x00,0x00,0x00,0x00,0x01"
+    bd = "private/etc/bluetool"
+    put(f"{bd}/{prof.bt_product_id}.boot.script", (
+        f"device -D\nwake on\npower off\nmsleep 100\npower on\nmsleep 100\nhci reset\nbcm -B\nmsleep 200\n"
+        f"bcm -w /etc/bluetool/{hcd_blobs[0][0]}\nmsleep 200\ndevice -s 115200\nmsleep 200\nbcm -B\nmsleep 200\n"
+        f"hci reset\nbcm -A\nbcm -N\n{sl}\nmsleep 200\nquit\n"
+    ).encode())
+    put(f"{bd}/{prof.bt_product_id}.init.script", b"quit\n")
+    put(f"{bd}/{prof.bt_product_id}.deepsleep.script", f"device -D -S\nwake on\nhci reset\n{sl}\nwake off\nquit\n".encode())
     # Inject libSkeuSEBTFix into BTServer (same as Skeuse)
     bt_pl_rel = f"{LD}/com.apple.BTServer.plist"
     bt_pl = plistlib.load(open(S(bt_pl_rel), "rb"))

@@ -141,7 +141,7 @@ def test_patch_dsc_safety():
 def test_staged_ipad_image():
     print("[5/6] Testing built iPad rootfs images (if present) ...")
     found = 0
-    for m in ("iPad4,1", "iPad4,4"):
+    for m in ("iPad4,1", "iPad4,4", "iPad4,7"):
         p = profiles.resolve(m)
         img_dir = os.path.join(ROOT, "work/rootfs", f"image_{p.board}")
         man_p = os.path.join(img_dir, "manifest.txt")
@@ -156,13 +156,18 @@ def test_staged_ipad_image():
                 for chunk in iter(lambda: f.read(1 << 22), b""):
                     h.update(chunk)
             assert h.hexdigest() == sh.split("=", 1)[1], f"{name} sha256 mismatch"
+        wifi_trx = {
+            "j71": "usr/share/firmware/wifi/4324b5/syrah.trx",
+            "j85": "usr/share/firmware/wifi/4324b5/vidal.trx",
+            "j85m": "usr/share/firmware/wifi/4324b5/villardA.trx",
+        }[p.board]
         with tarfile.open(os.path.join(img_dir, "root.tar")) as tf:
             names = set(tf.getnames())
             def has(rel): return f"./{rel}" in names
             must_have = [
                 f"System/Library/CoreServices/SpringBoard.app/{p.board_cap}.plist",
                 f"usr/share/firmware/multitouch/{p.mt_props}",
-                "usr/share/firmware/wifi/4324b5/syrah.trx" if p.board == "j71" else "usr/share/firmware/wifi/4324b5/vidal.trx",
+                wifi_trx,
                 f"private/etc/bluetool/{p.bt_product_id}.boot.script",
                 "usr/standalone/firmware/oscar/CoreMotionOscarFirmware.image",
                 "System/Library/Extensions/AGXGLDriver.bundle/AGXGLDriver",
