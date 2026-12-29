@@ -7,7 +7,7 @@ P=$(cd "$(dirname "$0")" && pwd)
 K=${KIT:-$P/third_party/Legacy-iOS-Kit}; [ -x "$K/bin/linux/x86_64/irecovery" ] || K=$HOME/Legacy-iOS-Kit
 B=$K/bin/linux/x86_64; M=${1:-check}; WANT=${2:-${DEVICE:-}}
 case $M in check|install) ;; *) echo "usage: $0 check|install [MODEL|BOARD]"; exit 1;; esac
-lsmod | grep -q '^apple_mfi_fastcharge' && { echo "run: sudo modprobe -r apple_mfi_fastcharge"; exit 1; }
+[ -d /sys/module/apple_mfi_fastcharge ] && { echo "run: sudo rmmod apple_mfi_fastcharge (and block auto-reload; see README/WORKLOG)"; exit 1; }
 q=$("$B/irecovery" -q 2>&1 || true); echo "$q" | grep -E '^(MODE|PRODUCT|MODEL|CPID|BDID):' || true
 grep -q 'MODE: DFU' <<<"$q" || { echo "The device is not in DFU mode."; exit 1; }
 DEV=$(python3 -I "$P/device/profiles.py" match-irecovery ${WANT:+"$WANT"} <<<"$q")
