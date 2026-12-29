@@ -83,7 +83,11 @@ Chronological handoff log so any engineer or AI can resume cleanly with full con
   - Free disk space on `/`: 59 GB.
 
 ### Remaining Work & Items Needed From User
-1. **Physical A7 iPad hardware bring-up (Phase 6):** Connect an `iPad4,1`, `iPad4,4`, or `iPad4,7` in DFU mode on a real Linux host (not VM) to test `DEVICE=<model> ./boot-ssh.sh`, `disk-check.sh`, `flash-ios6.sh`, `boot-ios6.sh`, and collect verbose boot logs/photos.
+1. **Physical A7 iPad hardware bring-up (Phase 6):** An `iPad4,5` (`J86AP`, `CPID:0x8960`, `BDID:0x0c`) is connected in DFU mode (`05ac:1227`).
+   - Built & verified `iPad4,5` Wi-Fi-first artifacts: `boot/ssh/j86/` (7 IMG4s, `16A366` `ipad4b`) and `work/rootfs/image_j86/` (`J86.mtprops`, `seyval.trx`, `Seyval` BT HCD, `J86` audio tunings, `CommCenter` parked + `libA5sLocGuard` active via `wifi_only_mode` in `port_rootfs_ipad.py`).
+   - Fixed `tools/ssh.sh` (`third_party/Legacy-iOS-Kit` fallback for `sshpass` + iPad USB PID `12ab` / non-DFU selection instead of hardcoded `iPhone6,1` `bcdDevice=0601`).
+   - Host blockers before running `boot-ssh.sh`: `apple_mfi_fastcharge` kernel module is loaded and `/dev/bus/usb/001/009` is `root:root 0664` (no udev rule for `05ac:1227`), and `sudo` requires a password. User must run the `sudo` steps interactively.
+   - Note: user reported the Lightning cable is somewhat flaky (avoid touching during flashing; restore via DFU to iOS 12 if interrupted).
 2. **Hardware-dependent checks:** `MUR` vs `USI` Bluetooth HCD per board, `libSkeuSESafari.c` `320x460`/`640x920` zero-bounds fallback on iPad, whether/how to enable `libSkeuSECompat.dylib` globally without `skeuse_model5.c` spoofing `iPhone5,1`/`N41AP`, display/backlight/ALS/prox/Smart Cover/sleep-wake/audio/camera tests.
-3. **Cellular models (`iPad4,2`/`4,3`/`4,5`/`4,6`/`4,8`/`4,9`) & Touch ID Mesa (`iPad4,7..4,9`):** Deferred until Wi-Fi models boot; require baseband firmware/CommCenter (and signed SEP ticket + Mesa) bring-up.
+3. **Cellular models (`iPad4,2`/`4,3`/`4,5`/`4,6`/`4,8`/`4,9`) & Touch ID Mesa (`iPad4,7..4,9`):** Deferred until Wi-Fi-first boot succeeds; require baseband firmware/CommCenter (and signed SEP ticket + Mesa) bring-up.
 4. **GUI:** `gui/ios6gui.py` still targets `iPhone6,1` paths; optional follow-up to add a device selector.

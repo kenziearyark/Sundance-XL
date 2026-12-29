@@ -207,13 +207,15 @@ def main() -> None:
     ap.add_argument("--overlay", default=os.path.join(ROOT, "release/skeuse-overlay.tar"))
     ap.add_argument("--device-dir", default="")
     ap.add_argument("--skip-copy", action="store_true", help="Reuse existing --stage dir (for incremental testing)")
+    ap.add_argument("--with-cellular", action="store_true", help="Keep cellular caps/CommCenter enabled (baseband not yet implemented on iPad)")
     a = ap.parse_args()
 
     prof = profiles.resolve(a.model)
     if prof.idiom != "pad":
         raise SystemExit(f"port_rootfs_ipad.py refuses non-iPad model {prof.model}")
-    if prof.has_cellular:
-        print(f"NOTE: {prof.model} ({prof.board_ap}) is a cellular variant; Wi-Fi-first mode (baseband deferred).")
+    wifi_only_mode = (not prof.has_cellular) or (not a.with_cellular)
+    if prof.has_cellular and wifi_only_mode:
+        print(f"NOTE: {prof.model} ({prof.board_ap}) is a cellular variant; building in Wi-Fi-first mode (cellular caps/CommCenter parked; baseband deferred).")
 
     devdir = a.device_dir or os.path.join(ROOT, "work/device", prof.board)
     S = lambda rel: os.path.join(a.stage, rel)
@@ -315,7 +317,7 @@ def main() -> None:
     cap_d["multitasking-gestures"] = True
     cap_d["device-name"] = "iPad"
     cap_d["marketing-name"] = prof.name
-    if not prof.has_cellular:
+    if wifi_only_mode:
         for k in WIFI_ONLY_STRIP_CAPS:
             cap_d.pop(k, None)
     cap_bytes = plistlib.dumps(caps, fmt=plistlib.FMT_BINARY)
@@ -497,7 +499,7 @@ def main() -> None:
     lo_rel = "usr/libexec/locationd"
     lo = bytearray(open(S(lo_rel), "rb").read())
     p4 = prof.board_cap[:4].encode("ascii") + b"\0"
-    hw_b = bytes([0x1b if prof.has_cellular else 0x1a, 0x20])
+    hw_b = bytes([0x1a if wifi_only_mode else 0x1b, 0x20])
     if lo[0x38a06a:0x38a06f] == b"P103\0" and lo[0xfac40:0xfac42] == b"\x1c\x20":
         lo_ent = subprocess.run([LDID, "-e", S(lo_rel)], capture_output=True, check=True).stdout
         lo[0x38a06a:0x38a06f] = p4
@@ -508,8 +510,8 @@ def main() -> None:
         subprocess.run([LDID, f"-S{lo_ent_p}", S(lo_rel)], check=True)
     elif lo[0x38a06a:0x38a06f] != p4:
         warn.append(f"locationd: unexpected bytes at 0x38a06a: {lo[0x38a06a:0x38a06f]!r}")
-    if not prof.has_cellular:
-        # Wi-Fi iPads have no modem; keep locationd from attempting modem lookups safely.
+    if wifi_only_mode:
+        # Wi-Fi-first mode has no baseband daemon; keep locationd from attempting modem lookups safely.
         put("usr/lib/libA5sLocGuard.dylib", open(os.path.join(devdir, "libA5sLocGuard.dylib"), "rb").read(), 0o755)
         lp_rel = f"{LD}/com.apple.locationd.plist"
         lp = plistlib.load(open(S(lp_rel), "rb"))
@@ -566,7 +568,7 @@ def main() -> None:
     print("[12/12] Finalizing launchd configuration ...")
     for d in ("com.apple.softwareupdateservicesd", "com.apple.mobile.softwareupdated", "com.apple.OTATaskingAgent", "com.apple.ubd"):
         park_daemon(d)
-    if not prof.has_cellular:
+    if wifi_only_mode:
         for d in ("com.apple.CommCenter", "com.apple.CommCenterClassic", "com.apple.CommCenterLite", "com.apple.CommCenterRootHelper", "com.apple.CommCenterMobileHelper"):
             park_daemon(d)
     for mdir in ("private/var/mobile/Library/FairPlay", "private/var/mobile/Media/iTunes_Control/iTunes"):

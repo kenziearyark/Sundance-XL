@@ -18,7 +18,7 @@ States follow the project standard (no feature is marked tested/functional based
 | `iPad4,7` (iPad mini 3 Wi-Fi) | `J85mAP` | `0x32` | **P1 (Wi-Fi)** | `j85m` | Builds successfully | Builds successfully | Builds successfully | Builds successfully | Not tested (no device attached) |
 | `iPad4,2` (iPad Air Cellular) | `J72AP` | `0x12` | P2 (Cell.) | `j71` | Builds successfully | Builds successfully | Implemented | Implemented (baseband deferred) | Not tested (no device attached) |
 | `iPad4,3` (iPad Air China Cell.) | `J73AP` | `0x14` | P2 (Cell.) | `j71` | Builds successfully | Builds successfully | Implemented | Implemented (baseband deferred) | Not tested (no device attached) |
-| `iPad4,5` (iPad mini 2 Cellular) | `J86AP` | `0x0c` | P2 (Cell.) | `j85` | Builds successfully | Builds successfully | Implemented | Implemented (baseband deferred) | Not tested (no device attached) |
+| `iPad4,5` (iPad mini 2 Cellular) | `J86AP` | `0x0c` | P2 (Cell.) | `j85` | Builds successfully | Builds successfully | Builds successfully | Builds successfully (Wi-Fi-first; baseband deferred) | Connected DFU verified (`05ac:1227`, `BDID:0C`) — awaiting SSHRD check |
 | `iPad4,6` (iPad mini 2 China Cell.) | `J87AP` | `0x0e` | P2 (Cell.) | `j85` | Builds successfully | Builds successfully | Implemented | Implemented (baseband deferred) | Not tested (no device attached) |
 | `iPad4,8` (iPad mini 3 Cellular) | `J86mAP` | `0x34` | P2 (Cell.) | `j85m` | Builds successfully | Builds successfully | Implemented | Implemented (baseband deferred) | Not tested (no device attached) |
 | `iPad4,9` (iPad mini 3 China Cell.) | `J87mAP` | `0x36` | P2 (Cell.) | `j85m` | Builds successfully | Builds successfully | Implemented | Implemented (baseband deferred) | Not tested (no device attached) |
@@ -59,4 +59,4 @@ States follow the project standard (no feature is marked tested/functional based
 - **Tethered boot only:** Every power-off requires DFU + computer to boot.
 - **Weak security:** Code signing enforcement is disabled (`cs_enforcement_disable=1`, `amfi_get_out_of_my_way=1`), sandbox hooks are bypassed, and the SEP-less `AppleKeyStore` stub only obfuscates keychain items. Default `root`/`mobile` password matches legacy iOS (`alpine`). Do not store real accounts or sensitive data.
 - **GUI:** `gui/ios6gui.py` still targets upstream `iPhone6,1` paths; use `DEVICE=<model>` CLI commands (see `device/ipad/README.md`).
-- **No physical iPad attached:** All validation to date is code-level, binary-level, signature-level, tar/manifest, and Unicorn-emulated. Real-device testing is required before promoting any item to `Boots successfully` or higher.
+- **No physical iPad booted yet:** An `iPad4,5` (`J86AP`, `BDID:0x0c`) is connected in DFU mode awaiting interactive read-only SSHRD storage check (`apple_mfi_fastcharge` unload + `sudo` USB access required). All `Builds successfully` entries remain code/binary/signature/tar/Unicorn validated until real boot succeeds.

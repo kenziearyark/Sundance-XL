@@ -79,7 +79,7 @@ def test_dfu_matching_and_refusal():
 
 def test_boot_and_kernel_artifacts():
     print("[3/6] Testing built boot chains, SSHRDs, and kernel stage1-3 img4 artifacts ...")
-    for m in ("iPad4,1", "iPad4,4", "iPad4,7"):
+    for m in ("iPad4,1", "iPad4,4", "iPad4,5", "iPad4,7"):
         p = profiles.resolve(m)
         bdir = os.path.join(ROOT, "boot", p.board)
         for fn in ("iBSS.img4", "iBEC.img4", "iBEC.full.img4", "DeviceTree.img4",
@@ -141,7 +141,7 @@ def test_patch_dsc_safety():
 def test_staged_ipad_image():
     print("[5/6] Testing built iPad rootfs images (if present) ...")
     found = 0
-    for m in ("iPad4,1", "iPad4,4", "iPad4,7"):
+    for m in ("iPad4,1", "iPad4,4", "iPad4,5", "iPad4,7"):
         p = profiles.resolve(m)
         img_dir = os.path.join(ROOT, "work/rootfs", f"image_{p.board}")
         man_p = os.path.join(img_dir, "manifest.txt")
@@ -159,6 +159,7 @@ def test_staged_ipad_image():
         wifi_trx = {
             "j71": "usr/share/firmware/wifi/4324b5/syrah.trx",
             "j85": "usr/share/firmware/wifi/4324b5/vidal.trx",
+            "j86": "usr/share/firmware/wifi/4324b5/seyval.trx",
             "j85m": "usr/share/firmware/wifi/4324b5/villardA.trx",
         }[p.board]
         with tarfile.open(os.path.join(img_dir, "root.tar")) as tf:
@@ -202,8 +203,7 @@ def test_staged_ipad_image():
             for rel in must_have:
                 assert has(rel), f"{m} root.tar missing {rel}"
             assert not has("System/Library/HIDPlugins/CompassPlugIn.plugin/Info.plist"), "CompassPlugIn must be removed"
-            if not p.has_cellular:
-                assert not has("System/Library/LaunchDaemons/com.apple.CommCenter.plist"), "Wi-Fi iPad must park CommCenter"
+            assert not has("System/Library/LaunchDaemons/com.apple.CommCenter.plist"), "Wi-Fi-first iPad must park CommCenter"
             # Verify capabilities plist is iPad-native & Wi-Fi stripped
             cap = plistlib.loads(tf.extractfile(f"./System/Library/CoreServices/SpringBoard.app/{p.board_cap}.plist").read())["capabilities"]
             assert cap.get("ipad") is True and cap.get("displayport") is True and cap.get("hidpi") is True
