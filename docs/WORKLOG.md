@@ -55,32 +55,35 @@ Chronological handoff log so any engineer or AI can resume cleanly with full con
 - Removed duplicate dead `WIFI_ONLY_STRIP_CAPS` tuple in `device/ipad/port_rootfs_ipad.py`.
 - Added `LSEnvironment.DYLD_INSERT_LIBRARIES = /usr/lib/libSkeuSECompat.dylib` to `Applications/MobileSafari.app/Info.plist` in `device/ipad/port_rootfs_ipad.py` so `libSkeuSESafari` and `libA5sSafari.dylib` actually load in MobileSafari without enabling global `com.skeuse.substrate.plist` injection prematurely (`libSkeuSECompat.dylib` keeps iPhone-specific `skeuse_model5.c` and `skeuse_sbfix.c` code; global injection is deferred until hardware testing).
 
-### Completed Builds & Verified Results
-- **Kernels (all 4 groups audited & Unicorn-verified):**
-  - `n51`: stage1 `222`/0 suspicious, stage2 `255`/0, stage3 AKS + Unicorn OK.
-  - `j71`: stage1 `222`/0, stage2 `255`/0, stage3 AKS + IOMFB `sMethods[8]` + Unicorn OK.
-  - `j85`: split cave handled cleanly; stage1 `222`/0, stage2 `255`/0, stage3 AKS + IOMFB `sMethods[8]` + Unicorn OK.
-  - `j85m`: stage1 `222`/0, stage2 `255`/0, stage3 AKS + IOMFB `sMethods[8]` + Unicorn OK.
-- **Boot chains (`boot/{j71,j85,j85m}/`):** `iBSS.img4`, `iBEC.img4` (`rd=md0`), `iBEC.full.img4` (`rd=disk0s2`), `DeviceTree.img4`, `kernel.stage{1,2,3}.{im4p,img4}` all built with `radar_20804515=0 -use_hwpagesize` and verified via `img4tool` + KPP round-trip.
-- **RootFS images:**
-  - `DEVICE=iPad4,1 ./build-rootfs.sh` -> `work/rootfs/image_j71/`:
-    - `root.tar`: 49,705 entries, 2,599,485,440 B, SHA-256 `4b97bbb3109905b47ce1beb7d5dd6ae780d922d30394bf3f0bb2c164053816fe`
-    - `data.tar`: 66 entries, 190,474,240 B, SHA-256 `a729fa4deda29d996fa941213962dc1f1d9099589991b867523e610e5df6da6c`
-  - `DEVICE=iPad4,4 ./build-rootfs.sh` -> `work/rootfs/image_j85/`:
-    - `root.tar`: 49,704 entries, 2,599,413,760 B, SHA-256 `6e278396bcbffdea684d94b9f5a4e82b49bbeab960227024fc7b6e5c1338bf5a`
-    - `data.tar`: 66 entries, 190,474,240 B, SHA-256 `b8c4644243ce66545b78dad3a018d6c1faa05d61e96eef74328a7f059f39ee44`
+### Completed Builds & Verified Results (updated)
+- **All 9 A7 iPad boot chains & patched kernels (`boot/{j71,j72,j73,j85,j86,j87,j85m,j86m,j87m}/`):** `iBSS.img4`, `iBEC.img4` (`rd=md0`), `iBEC.full.img4` (`rd=disk0s2`), `DeviceTree.img4`, `kernel.stage{1,2,3}.{im4p,img4}` all built with `radar_20804515=0 -use_hwpagesize` and verified via `img4tool` + KPP round-trip (`0` suspicious refs, Unicorn AKS OK).
+- **All 3 Wi-Fi iPad iOS 12.0 (`16A366`) SSH ramdisks (`boot/ssh/{j71,j85,j85m}/`):** 7 IMG4s each (`iBSS`, `iBEC.check`, `iBEC.install`, `DeviceTree`, `Trustcache`, `Kernelcache`, `RestoreRamdisk`), all verified via `img4tool` + boot-args (`nand-readonly=1` / `nand-enable-reformat=1`).
+- **TouchID IPSW downloaded & extracted:** `ipsw/iPad_64bit_TouchID_10.2.1_14D27_Restore.ipsw` (SHA-1 `382cdac23ed5bb617ef99b2cc583e89d7cee585d` OK), extracted to `work/rootfs/ios10_ipad_touchid` (124,871 entries, intermediate DMG deleted).
+- **Static audit & firmware-inspection fixes (commits `2637882`, `13391ff`, and final commit):**
+  - Decoded `BlueTool` ARM64 disassembly directly: fixed `iPad4,3` (`j73`) → `Dureza` and `iPad4,6` (`j87`) → `Seyval`.
+  - Discovered TouchID `ios10_ipad_touchid` has NO `"Villard"` HCDs (`iPad4,7` → `Vidal`, `iPad4,8`/`4,9` → `Seyval`, shifted offsets `0x4b82a6`..`0x503745` with identical SHA-256) and uses `J85m`/`J86m`/`J87m` for `.mtprops` and `Audio/Tunings`. Added `device/ipad/extract_bluetool_hcd.py` and switched `port_rootfs_ipad.py` to dynamic offset resolution with pinned SHA-256 verification.
+  - Caught missing `/bin/sh`, coreutils, and OpenSSH daemon in `--no-jb` `stage_j71` (which would have crash-looped `com.a5s.wifi-dhcp.plist` and left SSH unavailable); added full cross-platform POSIX shell/coreutils + OpenSSH (`sshd`, `sshd-keygen-wrapper`, `sftp-server`, `pam.d/sshd`, `libreadline`/`libhistory`/`libncurses`/`libcrypto`/`libssl`/`libpam`) from `skeuse-overlay.tar`.
+  - Fixed `prepare.sh` cellular kernelcache path (`prof.board` → `prof.kernel_group`), `build-rootfs.sh` TouchID check, and `ios6` iPad IPSW selection/strings.
+- **RootFS images (all 3 Wi-Fi iPads built & verified):**
+  - `DEVICE=iPad4,1 ./build-rootfs.sh` → `work/rootfs/image_j71/`:
+    - `root.tar`: 49,800 entries, 2,612,633,600 B, SHA-256 `262fd3ac840f41e7f297ced3655c4eb402e16be58bc0e02bb28b54855ee15e95`
+    - `data.tar`: 66 entries, 190,474,240 B, SHA-256 `e107564f8e7bc3f179d13130989368bf515a0d4fbe7efa499ab891c88a17e7a5`
+  - `DEVICE=iPad4,4 ./build-rootfs.sh` → `work/rootfs/image_j85/`:
+    - `root.tar`: 49,799 entries, 2,612,551,680 B, SHA-256 `36ea9dcce933b6d26cb7f097a77e3f583bf8250ba9e2da6b95dbdc6174d41b15`
+    - `data.tar`: 66 entries, 190,474,240 B, SHA-256 `6242c1a2e3c464367834d7dc0c27458d76baf1cb1aae97943cd542d04bbadf9c`
+  - `DEVICE=iPad4,7 ./build-rootfs.sh` → `work/rootfs/image_j85m/`:
+    - `root.tar`: 49,789 entries, 2,613,534,720 B, SHA-256 `970fb9091b3cc52b32fc8fc6417557a361198ce455c44b32f2d0a3e61a7bcc31`
+    - `data.tar`: 66 entries, 190,474,240 B, SHA-256 `0f6a0b9eee7c2ffdb2b10dbed0ec412129504dcf91b122e85670b04c764eae72`
 - **Verification checks passed:**
-  - `venv/bin/python tools/test_a7_port.py`: all 6 sections PASS (`profiles`, DFU matching/refusals, `iPad4,1`/`4,4`/`4,7` boot/kernel IMG4 + KPP, `patch_dsc_613.py` non-iPad refusal, `image_j71` & `image_j85` 23 checks each, installer refusal checks).
-  - `patch_dsc_613.py --check` on `stage_j71` and `stage_j85`: `would apply 0, already 79`.
-  - `patch_dsc64_xpc6.py --check` on `stage_j71` and `stage_j85`: `patched`.
-  - All 5 `flash-ios6.sh` `pad` `xxd` cache byte checks match `stage_j71` and `stage_j85`.
-  - `venv/bin/python tools/fwkeys.py 14D27 iBSS iBEC` returns exact `iPhone6,1` keys (no regression).
-  - `bash -n` passes on all 10 modified shell scripts (`boot-ios6.sh`, `boot-ssh.sh`, `build-iboot.sh`, `build-kernel.sh`, `build-rootfs.sh`, `disk-check.sh`, `flash-ios6.sh`, `ios6`, `prepare.sh`, `tools/sshrd.sh`).
-  - Free disk space after builds: 72 GB on `/`.
+  - `venv/bin/python tools/test_a7_port.py`: all 6 sections PASS (`profiles`, DFU matching/refusals, `iPad4,1`/`4,4`/`4,7` boot/kernel/SSHRD(7), `patch_dsc_613.py` non-iPad refusal, `image_j71`/`j85`/`j85m` 33 checks each, installer refusals).
+  - `patch_dsc_613.py --check` on `ios6_ipad` for all 9 models (`would apply 79, already 0`) and on `stage_{j71,j85,j85m}` (`would apply 0, already 79`).
+  - `patch_dsc64_xpc6.py --check` on `stage_{j71,j85,j85m}`: `patched`.
+  - All custom `LaunchDaemons`, POSIX/OpenSSH files, symlinks, and all 5 `flash-ios6.sh` `pad` `xxd` + 6 tar owner checks PASS on `j71`, `j85`, `j85m`.
+  - `img4tool` sweep passes on all 63 boot/kernel IMG4s (`j71..j87m`) and 21 SSHRD IMG4s (`ssh/{j71,j85,j85m}`).
+  - Free disk space on `/`: 59 GB.
 
 ### Remaining Work & Items Needed From User
-1. **Physical A7 iPad hardware bring-up (Phase 6):** Connect an `iPad4,1`, `iPad4,4`, or `iPad4,7` in DFU mode on a real Linux host (not VM) to test `DEVICE=<model> ./tools/sshrd.sh`, `boot-ssh.sh`, `disk-check.sh`, `flash-ios6.sh`, `boot-ios6.sh`, and collect verbose boot logs/photos.
-2. **iPad mini 3 (`iPad4,7`/`4,8`/`4,9`) rootfs:** Needs `iPad_64bit_TouchID_10.2.1_14D27_Restore.ipsw` (~2.5 GB) extracted to `work/rootfs/ios10_ipad_touchid` and extraction of `Villard` BCM4324B5 HCD offsets from its `usr/sbin/BlueTool`.
-3. **Hardware-dependent checks:** `MUR` vs `USI` Bluetooth HCD per board, `libSkeuSESafari.c` `320x460`/`640x920` zero-bounds fallback on iPad, whether/how to enable `libSkeuSECompat.dylib` globally without `skeuse_model5.c` spoofing `iPhone5,1`/`N41AP`, display/backlight/ALS/prox/Smart Cover/sleep-wake/audio/camera tests.
-4. **Cellular models (`iPad4,2`/`4,3`/`4,5`/`4,6`/`4,8`/`4,9`):** Deferred until Wi-Fi models boot; require baseband firmware/CommCenter bring-up and device-specific testing.
-5. **GUI:** `gui/ios6gui.py` still targets `iPhone6,1` paths; optional follow-up to add a device selector.
+1. **Physical A7 iPad hardware bring-up (Phase 6):** Connect an `iPad4,1`, `iPad4,4`, or `iPad4,7` in DFU mode on a real Linux host (not VM) to test `DEVICE=<model> ./boot-ssh.sh`, `disk-check.sh`, `flash-ios6.sh`, `boot-ios6.sh`, and collect verbose boot logs/photos.
+2. **Hardware-dependent checks:** `MUR` vs `USI` Bluetooth HCD per board, `libSkeuSESafari.c` `320x460`/`640x920` zero-bounds fallback on iPad, whether/how to enable `libSkeuSECompat.dylib` globally without `skeuse_model5.c` spoofing `iPhone5,1`/`N41AP`, display/backlight/ALS/prox/Smart Cover/sleep-wake/audio/camera tests.
+3. **Cellular models (`iPad4,2`/`4,3`/`4,5`/`4,6`/`4,8`/`4,9`) & Touch ID Mesa (`iPad4,7..4,9`):** Deferred until Wi-Fi models boot; require baseband firmware/CommCenter (and signed SEP ticket + Mesa) bring-up.
+4. **GUI:** `gui/ios6gui.py` still targets `iPhone6,1` paths; optional follow-up to add a device selector.

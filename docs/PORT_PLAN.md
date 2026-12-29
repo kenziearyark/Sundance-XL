@@ -58,7 +58,7 @@ We do **NOT** use `iPhone5,1` iOS 6.1.4 as the iPad userland. We port the Skeuse
 3. **Touchscreen**
    - `n51`: `/arm-io/spi1/multi-touch [multi-touch,n51]`.
    - `j71`/`j72`/`j73`: `/arm-io/spi2/multi-touch [multi-touch,j72]` (uses `J71.mtprops`/`J72.mtprops`/`J73.mtprops` from iOS 10.2.1; DT matches `j72`).
-   - `j85`/`j86`/`j87`/`j85m`/`j86m`/`j87m`: `/arm-io/spi1/multi-touch [multi-touch,j85]` (uses `J85.mtprops`/`J86.mtprops`/`J87.mtprops`).
+   - `j85`/`j86`/`j87`: `/arm-io/spi1/multi-touch [multi-touch,j85]` (uses `J85.mtprops`/`J86.mtprops`/`J87.mtprops`); `j85m`/`j86m`/`j87m` use `J85m.mtprops`/`J86m.mtprops`/`J87m.mtprops`.
    - `DisablePowerForUILock = True` must be applied to the board's `.mtprops` AND `libA5sTouch.dylib` must be injected into `com.apple.backboardd.plist`.
 
 4. **Wi-Fi & Bluetooth**
@@ -66,7 +66,7 @@ We do **NOT** use `iPhone5,1` iOS 6.1.4 as the iPad userland. We port the Skeuse
    - **All 9 A7 iPads**: **BCM4324B5** (`wifi-chipset = '4324'`, 2x2 MIMO!).
    - Board-specific Wi-Fi firmware lives in `usr/share/firmware/wifi/4324b5/` (`syrah`, `dureza`, `syrahC`, `vidal`, `seyval`, `vidalC` for Air/mini 2; `villard*` from TouchID IPSW for mini 3).
    - `wifiFirmwareLoaderLegacy` in `ios10_ipad` has the identical `sandbox_init` BL sites `[0x5858, 0x58b8]` as `n51`.
-   - Bluetooth firmware in `ios10_ipad/usr/sbin/BlueTool` uses `BCM4324B5_14.2.756.*_{Syrah,Dureza,Vidal,Seyval}_OS_{MUR,USI}_20160926.hcd`. Each board gets its exact `/product/product-id` SHA-1 `.boot.script`, `.init.script`, `.deepsleep.script`.
+   - Bluetooth firmware in `BlueTool` uses `BCM4324B5_14.2.756.*_{Syrah,Dureza,Vidal,Seyval}_OS_{MUR,USI}_20160926.hcd` (`j71`=`Syrah`, `j72`/`j73`=`Dureza`, `j85`/`j85m`=`Vidal`, `j86`/`j87`/`j86m`/`j87m`=`Seyval`; TouchID has shifted file offsets resolved dynamically via `extract_bluetool_hcd.py`). Each board gets its exact `/product/product-id` SHA-1 `.boot.script`, `.init.script`, `.deepsleep.script`.
 
 5. **Audio**
    - `n51`: `cs42l67` codec + `cs35l19` amp, 3 mics.

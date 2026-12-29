@@ -13,7 +13,7 @@ Sundance-XL extends [Sundance](https://github.com/RosemGuy/Sundance) (iPhone 5s 
 Apple never released iOS 6.1.4 for iPads, so the iPad port uses a native **iOS 6.1.3 (`10B329`)** userland base (`iPad3,5` IPSW) rather than Skeuse's iPhone 6.1.4 overlay.
 
 > [!WARNING]
-> - **Not yet tested on real A7 iPad hardware.** Boot chains, patched kernels, and rootfs images for Wi-Fi iPad Air / mini 2 build and pass automated/emulation checks, but no physical iPad has booted this build yet. See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
+> - **Not yet tested on real A7 iPad hardware.** Boot chains and patched kernels for all 9 A7 iPads, plus SSH ramdisks and rootfs images for all 3 Wi-Fi models (`iPad4,1`, `iPad4,4`, `iPad4,7`), build and pass automated/emulation checks, but no physical iPad has booted this build yet. See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
 > - **Installing erases the entire device.** Returning to stock iOS requires a full restore to the latest signed iOS 12.
 > - **Tethered boot only:** every power-off requires DFU mode and a computer to boot.
 > - **Weak security:** code signing enforcement (`cs_enforcement_disable=1`, `amfi_get_out_of_my_way=1`) and sandbox checks are disabled, and the SEP-less keychain stub only obfuscates items. Do not use real accounts or private data.
@@ -21,8 +21,8 @@ Apple never released iOS 6.1.4 for iPads, so the iPad port uses a native **iOS 6
 
 ## Target Devices
 
-- **Wi-Fi (Priority 1):** `iPad4,1` (`J71AP`, iPad Air), `iPad4,4` (`J85AP`, iPad mini 2), `iPad4,7` (`J85mAP`, iPad mini 3 — boot/kernel built; rootfs awaits TouchID IPSW)
-- **Cellular (Priority 2, deferred baseband):** `iPad4,2` (`J72AP`), `iPad4,3` (`J73AP`), `iPad4,5` (`J86AP`), `iPad4,6` (`J87AP`), `iPad4,8` (`J86mAP`), `iPad4,9` (`J87mAP`)
+- **Wi-Fi (Priority 1):** `iPad4,1` (`J71AP`, iPad Air), `iPad4,4` (`J85AP`, iPad mini 2), `iPad4,7` (`J85mAP`, iPad mini 3) — boot chain, kernel, SSH ramdisk, and rootfs all build cleanly
+- **Cellular (Priority 2, deferred baseband):** `iPad4,2` (`J72AP`), `iPad4,3` (`J73AP`), `iPad4,5` (`J86AP`), `iPad4,6` (`J87AP`), `iPad4,8` (`J86mAP`), `iPad4,9` (`J87mAP`) — boot chains and kernels all build cleanly
 - **Upstream reference (preserved):** `iPhone6,1` (`N51AP`, iPhone 5s GSM)
 
 ## Quick Start (CLI for iPad)
