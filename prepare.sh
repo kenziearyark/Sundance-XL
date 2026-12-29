@@ -53,7 +53,7 @@ import profiles
 prof = profiles.resolve(sys.argv[1])
 ipsw_path = os.path.join("ipsw", prof.ipsw_10_2_1["filename"])
 want = [
-    (f"kernelcache.release.{prof.board}", f"work/fw/{prof.board}_kernelcache.release.{prof.board}"),
+    (f"kernelcache.release.{prof.kernel_group}", f"work/fw/{prof.kernel_group}_kernelcache.release.{prof.kernel_group}"),
     (f"Firmware/all_flash/all_flash.{prof.board_ap}.production/DeviceTree.{prof.board_ap}.im4p", f"work/fw/{prof.board}_DeviceTree.{prof.board_ap}.im4p"),
     (f"Firmware/dfu/iBSS.{prof.board}.RELEASE.im4p", f"work/fw/{prof.board}_iBSS.{prof.board}.RELEASE.im4p"),
     (f"Firmware/dfu/iBEC.{prof.board}.RELEASE.im4p", f"work/fw/{prof.board}_iBEC.{prof.board}.RELEASE.im4p"),

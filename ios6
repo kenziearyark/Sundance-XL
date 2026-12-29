@@ -12,6 +12,7 @@ set -euo pipefail; PATH=$PATH:/usr/sbin:/sbin
 P=$(cd "$(dirname "$(readlink -f "$0")")" && pwd); cd "$P"; LOGS=$P/work/logs; DONE=$P/work/done
 DEV=${DEVICE:-iPhone6,1}
 BOARD=$(python3 -I device/profiles.py get "$DEV" board)
+IDIOM=$(python3 -I device/profiles.py get "$DEV" idiom)
 NAME=$(python3 -I device/profiles.py get "$DEV" name)
 export DEVICE="$DEV"
 ev() { [ -z "${IOS6_GUI:-}" ] || printf '@@%s\n' "$*"; } # progress for gui/ios6gui.py
@@ -23,9 +24,23 @@ SKEUSE=d1459a9a1c42df5db1ca741c086121dac2faadc6; KITREV=63179c3b4fe9d070bb0026f7
 CLANG=https://github.com/L1ghtmann/llvm-project/releases/download/test-210562a/iOSToolchain-x86_64.tar.xz; CLANGSUM=a72a7a577e2fbe2838b6b5e9c72034fa7d114af96f0e1d4b016f18730ce4056e
 SDK=https://github.com/theos/sdks/releases/download/master-146e41f/iPhoneOS16.5.sdk.tar.xz; SDKSUM=5e0fd3f01266cce4ce012d4a99b38eb56578fca40d09edc81cd83dee958202fb
 # name, size, SHA-1, address: all from Apple
-IPSW=("iPhone5,1_6.1.4_10B350.ipsw 1037550400 53b6aa61ee9c258ea66d8c28bb5bfe3fd4ba7939 https://secure-appldnld.apple.com/iOS6.1/091-3403.20130502.Xerz1/iPhone5,1_6.1.4_10B350_Restore.ipsw"
-      "iPhone6,1_10.2.1_14D27.ipsw 2343173563 7d93ed2ea56ca0816075f5a88061778059624004 http://appldnld.apple.com/ios10.2.1/031-96807-20170112-6155686C-D81D-11E6-BDB8-FB01D55B5B9D/iPhone_4.0_64bit_10.2.1_14D27_Restore.ipsw"
-      "iPhone8,4_10.2.1_14D27.ipsw 2355627938 a091a70b44f8aeb347408447c15d1718f8c9962a http://appldnld.apple.com/ios10.2.1/031-96769-20170112-61558B4E-D81D-11E6-9610-F301D55B5B9D/iPhoneSE_10.2.1_14D27_Restore.ipsw")
+if [ "$IDIOM" = "pad" ]; then
+  mapfile -t IPSW < <(python3 -I - "$DEV" <<'PY'
+import sys; sys.path.insert(0, "device"); import profiles
+p = profiles.resolve(sys.argv[1])
+seen = set()
+for d in (p.ipsw_legacy, p.ipsw_10_2_1):
+    fn = d["filename"]
+    if fn in seen: continue
+    seen.add(fn)
+    print(f"{fn} {d['size']} {d['sha1']} {d['url']}")
+PY
+)
+else
+  IPSW=("iPhone5,1_6.1.4_10B350.ipsw 1037550400 53b6aa61ee9c258ea66d8c28bb5bfe3fd4ba7939 https://secure-appldnld.apple.com/iOS6.1/091-3403.20130502.Xerz1/iPhone5,1_6.1.4_10B350_Restore.ipsw"
+        "iPhone6,1_10.2.1_14D27.ipsw 2343173563 7d93ed2ea56ca0816075f5a88061778059624004 http://appldnld.apple.com/ios10.2.1/031-96807-20170112-6155686C-D81D-11E6-BDB8-FB01D55B5B9D/iPhone_4.0_64bit_10.2.1_14D27_Restore.ipsw"
+        "iPhone8,4_10.2.1_14D27.ipsw 2355627938 a091a70b44f8aeb347408447c15d1718f8c9962a http://appldnld.apple.com/ios10.2.1/031-96769-20170112-61558B4E-D81D-11E6-9610-F301D55B5B9D/iPhoneSE_10.2.1_14D27_Restore.ipsw")
+fi
 
 find_tools() {
   [ -n "${KIT:-}" ] || { KIT=$HOME/Legacy-iOS-Kit; [ -x "$KIT/bin/linux/x86_64/gaster" ] || KIT=$P/third_party/Legacy-iOS-Kit; }
@@ -40,7 +55,7 @@ check() {
     p=${c#*:}; c=${c%%:*}; command -v "$c" >/dev/null && good "$c" || bad "$c (Debian/Ubuntu package: $p)"; done
   python3 -c 'import venv, ensurepip' 2>/dev/null && good "python3 venv" || bad "python3 venv (Debian/Ubuntu package: python3-venv)"
   local free; free=$(df -Pk "$P" | awk 'NR==2{print int($4/1048576)}')
-  if [ -e work/rootfs/image/manifest.txt ] || [ "$free" -ge 30 ]; then good "$free GB free"; else bad "30 GB of free space here (now $free GB)"; fi
+  if [ -e "$(result rootfs)" ] || [ "$free" -ge 30 ]; then good "$free GB free"; else bad "30 GB of free space here (now $free GB)"; fi
   local t u; t=$(mktemp -p "$P" .caseXXXX); u=${t##*/}; ln -s x "$t.l" 2>/dev/null && [ ! -e "$P/${u^^}" ] && good "file system keeps links and letter case" || bad "a Linux file system (ext4, btrfs...) for this folder: FAT, exFAT and NTFS will not do"; rm -f "$t" "$t.l"
   grep -rqsiE '05ac.*(1227|122\*|uaccess)|05ac' /etc/udev/rules.d /usr/lib/udev/rules.d /lib/udev/rules.d && good "udev rules for Apple devices" || note "no udev rules for Apple devices: DFU mode may need the package with 39-libirecovery.rules"
   [ -d /sys/module/apple_mfi_fastcharge ] && note "the kernel module apple_mfi_fastcharge disturbs DFU mode; ./ios6 will ask to unload it" || true
@@ -90,10 +105,10 @@ setup() {
   [ -x "$B/gaster" ] && { good "Legacy iOS Kit ($KIT)"; ev step kit ok; } || step kit "Legacy iOS Kit" clone https://github.com/LukeZGD/Legacy-iOS-Kit "$KIT" $KITREV
   [ -x "$THEOS/toolchain/linux/iphone/bin/clang" ] && ls -d "$THEOS"/sdks/iPhoneOS*.sdk >/dev/null 2>&1 && { good "compiler and SDK ($THEOS)"; ev step theos ok; } || step theos "compiler and SDK" theos
   step venv "Python packages" pyenv
-  say "Firmware from Apple (5.7 GB)"; local i; for i in "${IPSW[@]}"; do ipsw "$i"; done; step keys "public boot file keys" keys
+  say "Firmware from Apple"; local i; for i in "${IPSW[@]}"; do ipsw "$i"; done; step keys "public boot file keys" keys
   say "Building (the last step takes longest)"
-  step prepare "kernels, Skeuse's release files" ./prepare.sh; step iboot "boot files" ./build-iboot.sh; step kernel "kernel" ./build-kernel.sh; step sshrd "installer ramdisk" tools/sshrd.sh; step rootfs "iOS 6 for the 5s" ./build-rootfs.sh
-  say "Ready. Next: ./ios6 install (erases the phone)"
+  step prepare "kernels, Skeuse's release files" ./prepare.sh; step iboot "boot files" ./build-iboot.sh; step kernel "kernel" ./build-kernel.sh; step sshrd "installer ramdisk" tools/sshrd.sh; step rootfs "legacy iOS for $NAME" ./build-rootfs.sh
+  say "Ready. Next: DEVICE=$DEV ./ios6 install (erases the device)"
 }
 built() { [ -s "$(result rootfs)" ] && [ -s "$(result iboot)" ] && [ -s "$(result kernel)" ]; }
 
@@ -131,7 +146,7 @@ T
   rm -f work/flash/CHECK_OK
   ev phase first; say "Installed. Now the first start."; ./usb-ssh.sh undo || true; trap - EXIT; boot
 }
-boot() { built || die "Run ./ios6 setup first."; dfu; ./boot-ios6.sh full; say "iOS 6 is starting."; }
+boot() { built || die "Run DEVICE=$DEV ./ios6 setup first."; dfu; ./boot-ios6.sh full; say "Legacy iOS is starting on $NAME ($DEV)."; }
 
 gui() {
   local py=python3; if ! python3 -c 'import PySide6.QtWidgets' 2>/dev/null; then py=$P/work/gui-venv/bin/python
@@ -145,7 +160,7 @@ case $c in
   gui) gui || die "The window did not open. On Debian/Ubuntu try: sudo apt install python3-venv libxcb-cursor0. Without it: ./ios6 menu";;
   check) check;; setup) setup;; install) install;; boot) boot;; app) shift; [ $# -gt 0 ] || die "usage: ./ios6 app APP.ipa..."; ./install-ipa.sh "$@";;
   menu) [ -t 0 ] || { sed -n 2,10p "$0"; exit; }
-    say "Sundance: iOS 6 on the iPhone 5s"; built && s="${g}done$n" || s="not done"; printf '  1  set up (download and build): %s\n  2  install on the phone (erases it)\n  3  start iOS 6\n  4  check this computer\n  q  quit\n' "$s"; read -r -p "> " a
+    say "Sundance-XL: legacy iOS on $NAME ($DEV)"; built && s="${g}done$n" || s="not done"; printf '  1  set up (download and build): %s\n  2  install on the device (erases it)\n  3  start legacy iOS\n  4  check this computer\n  q  quit\n' "$s"; read -r -p "> " a
     case $a in 1) setup;; 2) install;; 3) boot;; 4) check;; q|"") ;; *) die "1, 2, 3, 4 or q";; esac;;
   *) sed -n 2,10p "$0"; [ "$1" = help ] || [ "$1" = -h ] || [ "$1" = --help ];;
 esac

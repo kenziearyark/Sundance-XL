@@ -10,11 +10,12 @@ export THEOS=${THEOS:-$P/third_party/theos}
 if [ "$IDIOM" = "pad" ]; then
   rm -f "$W/image_$BOARD/manifest.txt"
   [ -d "$W/ios6_ipad/System" ] && [ -s "$W/ios6_ipad_owners.json" ] || { echo "missing $W/ios6_ipad (extract iPad3,5 6.1.3 first)"; exit 1; }
-  [ -d "$W/ios10_ipad/System" ] || { echo "missing $W/ios10_ipad (extract iPad_64bit 10.2.1 first)"; exit 1; }
-  IOS10_DIR="$W/ios10_ipad"
   if [ "$BOARD" = "j85m" ] || [ "$BOARD" = "j86m" ] || [ "$BOARD" = "j87m" ]; then
     [ -d "$W/ios10_ipad_touchid/System" ] || { echo "missing $W/ios10_ipad_touchid (extract iPad_64bit_TouchID 10.2.1 first — never use non-TouchID fw for mini 3!)"; exit 1; }
     IOS10_DIR="$W/ios10_ipad_touchid"
+  else
+    [ -d "$W/ios10_ipad/System" ] || { echo "missing $W/ios10_ipad (extract iPad_64bit 10.2.1 first)"; exit 1; }
+    IOS10_DIR="$W/ios10_ipad"
   fi
   DDIR="work/device/$BOARD"
   mkdir -p "$DDIR"

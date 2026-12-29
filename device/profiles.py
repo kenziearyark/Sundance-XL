@@ -169,7 +169,7 @@ PROFILES: Dict[str, DeviceProfile] = {
         width_px=1536, height_px=2048, scale=2, display_type="edp",
         mt_compat="j72", mt_props="J73.mtprops",
         wlan_chipset="4324", wlan_bus="ehci0", wlan_module="syrahc",
-        bt_product_id="018310bb0c8f12a8abc34d877f67df382961c0b8", bt_hcd_prefix="Syrah",
+        bt_product_id="018310bb0c8f12a8abc34d877f67df382961c0b8", bt_hcd_prefix="Dureza",
         audio_codec="cs42l81", audio_tuning="J73", isp_sensor_type=0x22, priority=2,
         ipsw_10_2_1=IPSW_10_2_1_IPAD, ipsw_12_0=IPSW_12_0_IPAD, ipsw_legacy=IPSW_6_1_3_IPAD4_GSM,
         legacy_build="10B329", board_4char_slot="P103",
@@ -218,7 +218,7 @@ PROFILES: Dict[str, DeviceProfile] = {
         width_px=1536, height_px=2048, scale=2, display_type="edp",
         mt_compat="j85", mt_props="J87.mtprops",
         wlan_chipset="4324", wlan_bus="ehci1", wlan_module="vidalc",
-        bt_product_id="acc4b913d6abd8e46ccf289b47585db3eaf4e0a1", bt_hcd_prefix="Vidal",
+        bt_product_id="acc4b913d6abd8e46ccf289b47585db3eaf4e0a1", bt_hcd_prefix="Seyval",
         audio_codec="cs42l81", audio_tuning="J87", isp_sensor_type=0x32, priority=2,
         ipsw_10_2_1=IPSW_10_2_1_IPAD, ipsw_12_0=IPSW_12_0_IPAD, ipsw_legacy=IPSW_6_1_3_IPAD4_GSM,
         legacy_build="10B329", board_4char_slot="P103",
@@ -309,11 +309,11 @@ def main() -> None:
             print(f"{p.model:9s} {p.board_ap:7s} cpid={p.cpid} bdid={p.bdid} kgrp={p.kernel_group:4s} "
                   f"cell={int(p.has_cellular)} tid={int(p.has_touchid)} wlan={p.wlan_module:10s} {p.name}")
         return
-    if args[0] == "json":
+    if args[0] == "json" and len(args) >= 2:
         p = resolve(args[1])
         print(json.dumps(asdict(p), indent=2))
         return
-    if args[0] == "get":
+    if args[0] == "get" and len(args) >= 3:
         p = resolve(args[1])
         field = args[2]
         val = getattr(p, field)
