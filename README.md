@@ -6,8 +6,6 @@
 
 <p align="center"><b>Porting legacy iOS 6.1.3 (10B329) to Apple A7 iPads via a patched iOS 10.2.1 (14D27) 64-bit kernel</b></p>
 
-[AI / Engineering handoff log](docs/WORKLOG.md) · [Compatibility matrix](docs/COMPATIBILITY.md) · [Port plan](docs/PORT_PLAN.md) · [iPad layer README](device/ipad/README.md) · [Upstream 5s status](docs/STATUS.md)
-
 Sundance-XL extends [Sundance](https://github.com/RosemGuy/Sundance) (iPhone 5s / `n51ap` A7 port) and [Skeuse](https://github.com/KiwiOnGit/Skeuse) (original iOS 6 on 64-bit XNU port) with a dedicated device layer for all nine Apple A7 (`S5L8960X`, `CPID: 0x8960`) iPads — prioritizing Wi-Fi models (`iPad4,1`, `iPad4,4`, `iPad4,7`) first — while keeping `iPhone6,1` (`n51ap`) intact.
 
 Apple never released iOS 6.1.4 for iPads, so the iPad port uses a native **iOS 6.1.3 (`10B329`)** userland base (`iPad3,5` IPSW) rather than Skeuse's iPhone 6.1.4 overlay.
