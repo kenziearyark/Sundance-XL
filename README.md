@@ -2,9 +2,9 @@
   <img src="docs/img/logo.png" alt="Sundance XL" width="300">
 </p>
 
-<h1 align="center">Sundance-XL (A7 iPad Port — Experimental)</h1>
+<h1 align="center">Sundance XL — Experimental</h1>
 
-<p align="center"><b>Porting legacy iOS 6.1.3 (10B329) to Apple A7 iPads via a patched iOS 10.2.1 (14D27) 64-bit kernel</b></p>
+<p align="center"><b>Porting iOS 6.1.3 to Apple A7 iPads via a patched iOS 10.2.1 64-bit kernel</b></p>
 
 Sundance-XL extends [Sundance](https://github.com/RosemGuy/Sundance) (iPhone 5s / `n51ap` A7 port) and [Skeuse](https://github.com/KiwiOnGit/Skeuse) (original iOS 6 on 64-bit XNU port) with a dedicated device layer for all nine Apple A7 (`S5L8960X`, `CPID: 0x8960`) iPads — prioritizing Wi-Fi models (`iPad4,1`, `iPad4,4`, `iPad4,7`) first — while keeping `iPhone6,1` (`n51ap`) intact.
 
