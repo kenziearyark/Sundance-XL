@@ -1,4 +1,7 @@
-<img style="max-width: 40%; height: auto; display: block; margin: 0 auto;" src="docs/img/logo.png" alt="Sundance XL">
+<p align="center">
+  <img src="docs/img/logo.png" alt="Sundance XL" width="300">
+</p>
+
 
 <h1 align="center">WARNING: DONT USE YET!</h1>
 <h1 align="center">Sundance XL</h1>
