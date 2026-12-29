@@ -2,80 +2,54 @@
   <img src="docs/img/logo.png" alt="Sundance XL" width="300">
 </p>
 
+<h1 align="center">Sundance-XL (A7 iPad Port — Experimental)</h1>
 
-<h1 align="center">WARNING: DONT USE YET!</h1>
-<h1 align="center">Sundance XL</h1>
+<p align="center"><b>Porting legacy iOS 6.1.3 (10B329) to Apple A7 iPads via a patched iOS 10.2.1 (14D27) 64-bit kernel</b></p>
 
-<p align="center"><b>iOS 6.1.4 running natively on your iPad Mini 2</b></p>
+[Compatibility matrix](docs/COMPATIBILITY.md) · [Port plan](docs/PORT_PLAN.md) · [Engineering worklog](docs/WORKLOG.md) · [iPad layer README](device/ipad/README.md) · [Upstream 5s status](docs/STATUS.md)
 
-[Status in detail](docs/STATUS.md) · [How the port works](docs/PORT.md) · [Manual steps](docs/MANUAL.md)
+Sundance-XL extends [Sundance](https://github.com/RosemGuy/Sundance) (iPhone 5s / `n51ap` A7 port) and [Skeuse](https://github.com/KiwiOnGit/Skeuse) (original iOS 6 on 64-bit XNU port) with a dedicated device layer for all nine Apple A7 (`S5L8960X`, `CPID: 0x8960`) iPads — prioritizing Wi-Fi models (`iPad4,1`, `iPad4,4`, `iPad4,7`) first — while keeping `iPhone6,1` (`n51ap`) intact.
 
- <!--[Lock screen, home screen, and Safari screenshots](docs/img/screens.webp)!-->
-
-Sundance XL is a port of [Sundance](https://github.com/RosemGuy/Sundance) by RosemGuy, and [Skeuse](https://github.com/KiwiOnGit/Skeuse) by KiwiOnGit, which runs the 32-bit iOS 6.1.4 on a patched 64-bit iOS 10.2.1 kernel. Skeuse did the hard part; here are the iPad port and an installer.
+Apple never released iOS 6.1.4 for iPads, so the iPad port uses a native **iOS 6.1.3 (`10B329`)** userland base (`iPad3,5` IPSW) rather than Skeuse's iPhone 6.1.4 overlay.
 
 > [!WARNING]
-> - **Installing erases the whole iPad.** Going back means a full restore to the latest iOS 12.
-> - **Tethered:** after every power-off the iPad needs this computer to start.
-> - **Tested only for iPad4,5**. Other models such as **iPad4,4** not tested.
-> - **Weak security:** code signing checks are off and the keychain is only obfuscated. No real accounts or private data.
-> - Tested on one iPad. No warranty.
+> - **Not yet tested on real A7 iPad hardware.** Boot chains, patched kernels, and rootfs images for Wi-Fi iPad Air / mini 2 build and pass automated/emulation checks, but no physical iPad has booted this build yet. See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
+> - **Installing erases the entire device.** Returning to stock iOS requires a full restore to the latest signed iOS 12.
+> - **Tethered boot only:** every power-off requires DFU mode and a computer to boot.
+> - **Weak security:** code signing enforcement (`cs_enforcement_disable=1`, `amfi_get_out_of_my_way=1`) and sandbox checks are disabled, and the SEP-less keychain stub only obfuscates items. Do not use real accounts or private data.
+> - **No warranty.** Do not flash unless you are prepared to restore via DFU.
 
-## Install
+## Target Devices
 
-You need Linux on a 64-bit Intel or AMD computer, 30 GB of free space on a Linux file system, and a USB cable.
+- **Wi-Fi (Priority 1):** `iPad4,1` (`J71AP`, iPad Air), `iPad4,4` (`J85AP`, iPad mini 2), `iPad4,7` (`J85mAP`, iPad mini 3 — boot/kernel built; rootfs awaits TouchID IPSW)
+- **Cellular (Priority 2, deferred baseband):** `iPad4,2` (`J72AP`), `iPad4,3` (`J73AP`), `iPad4,5` (`J86AP`), `iPad4,6` (`J87AP`), `iPad4,8` (`J86mAP`), `iPad4,9` (`J87mAP`)
+- **Upstream reference (preserved):** `iPhone6,1` (`N51AP`, iPhone 5s GSM)
+
+## Quick Start (CLI for iPad)
+
+Linux x86_64 with ~30+ GB free disk space, Python venv, Theos (`iPhoneOS16.5.sdk`), and Legacy iOS Kit tools are required. `gui/ios6gui.py` still targets the upstream `iPhone6,1` paths; use `DEVICE=<model>` with the CLI scripts for iPads:
 
 ```sh
-git clone https://github.com/RosemGuy/Sundance
-cd Sundance
-./ios6
+DEVICE=iPad4,1 ./prepare.sh
+DEVICE=iPad4,1 ./build-iboot.sh
+DEVICE=iPad4,1 ./build-kernel.sh
+DEVICE=iPad4,1 ./build-rootfs.sh
+venv/bin/python tools/test_a7_port.py
 ```
 
-A window opens (its toolkit, Qt, is downloaded once if you do not have it):
+For full build, SSH ramdisk, install, tethered boot, and recovery steps, see [device/ipad/README.md](device/ipad/README.md).
 
-![The installer: main page, building, DFU mode countdown, question before erasing](docs/img/installer.webp)
+## Recovery
 
-1. **Check this computer** tells you which packages are missing.
-2. **Prepare** downloads 5.7 GB from Apple and builds everything. No iPad needed.
-3. **Install on the iiPad** erases the iPad and guides you through DFU mode.
+Enter DFU mode (black screen) and restore to the latest signed iOS 12 using Finder, iTunes, or [Legacy iOS Kit](https://github.com/LukeZGD/Legacy-iOS-Kit).
 
-Everything also works in a terminal: `./ios6 check`, `./ios6 setup`, `./ios6 install`, or `./ios6 menu`.
+If a device repeatedly disconnects on USB under Linux, unload `apple_mfi_fastcharge` (`sudo modprobe -r apple_mfi_fastcharge`). Avoid virtual machines for `gaster`/DFU USB operations.
 
-`setup` can be stopped and started again; finished steps are kept. `install` first reads the storage without writing, stops at anything unknown, and asks before it erases.
+## Credits & License
 
-After every power-off: **Start iOS 6**, or `./ios6 boot`.
+- [KiwiOnGit/Skeuse](https://github.com/KiwiOnGit/Skeuse): original iOS 6-on-ARM64 port, kernel patches, overlay, and tools.
+- [RosemGuy/Sundance](https://github.com/RosemGuy/Sundance): iPhone 5s (`n51ap`) A7 port by RosemaryDude, with touch, Wi-Fi, and installer fixes by [lvyufeng](https://github.com/lvyufeng).
+- [Legacy iOS Kit](https://github.com/LukeZGD/Legacy-iOS-Kit) and [Legacy-iOS-Kit-Keys](https://github.com/LukeZGD/Legacy-iOS-Kit-Keys).
+- [Theos SDKs](https://github.com/theos/sdks) and [L1ghtmann's iOS toolchain](https://github.com/L1ghtmann/llvm-project).
 
-Apps: drop an IPA on the window, or `./ios6 app APP.ipa`, with the iPad running and connected. They must be 32-bit, for iOS 6 or older and not encrypted by the App Store.
-
-<!-- ## What works
-
-| | |
-| --- | --- |
-| ✅ Works | display, touch, GPU, sound and microiPad, Wi-Fi, app installs, hardware video decoding, front camera, motion, light and proximity sensors |
-| 🟡 With limits | Touch ID (enrolling is moody), rear camera (video up to 720p, no flash), Safari (no YouTube or other sites with very new JavaScript), Bluetooth (no sound), location and compass (over Wi-Fi, no GPS; fresh, little tested), cellular (outgoing calls ring at the other side, no sound in calls yet) |
-| ❌ Not yet | incoming calls, SMS, starting without a computer |
-| ❔ Not tested | mobile internet, games | -->
-
-Numbers and details: [docs/STATUS.md](docs/STATUS.md). Touch ID and cellular need extra steps after the installation, with files Apple signs for your iPad: [docs/PORT.md](docs/PORT.md).
-
-## If something goes wrong
-
-- **The window does not open:** on Debian/Ubuntu `sudo apt install python3-venv libxcb-cursor0`; `./ios6 menu` works without it.
-- **No DFU mode:** the screen must stay black. Try a USB-A port without a hub, and another cable.
-- **"iBEC did not come up" or no SSH:** replug the cable, enter DFU mode again and repeat the command.
-- **The iPad drops off USB again and again:** the kernel module `apple_mfi_fastcharge` can do that. `sudo modprobe -r apple_mfi_fastcharge` unloads it until the next restart.
-- **`gaster` hangs or USB resets in a virtual machine:** QEMU's USB emulation is not good enough for this. Use a computer directly.
-- **A setup step failed:** the reason is in `work/logs/`. Fix it and run `./ios6 setup` again.
-- **Back to iOS 12:** restore with Finder, iTunes or [Legacy iOS Kit](https://github.com/LukeZGD/Legacy-iOS-Kit).
-
-For an [issue](https://github.com/RosemGuy/Sundance/issues), add the log, but remove your ECID, serial number and iPad number first.
-
-## Credits
-
-- [RosemGuy/Sundance](https://github.com/RosemGuy/Sundance): the port for A7 iPhone devices.
-- [KiwiOnGit/Skeuse](https://github.com/KiwiOnGit/Skeuse): the original port, kernel patches, overlay and tools
-- [Legacy iOS Kit](https://github.com/LukeZGD/Legacy-iOS-Kit) and the authors of the tools it bundles
-- [Theos SDKs](https://github.com/theos/sdks) and [L1ghtmann's iOS toolchain](https://github.com/L1ghtmann/llvm-project)
-- 5s port by RosemaryDude, written with Claude Code; touch, Wi-Fi and installer fixes by [lvyufeng](https://github.com/lvyufeng)
-
-No Apple files are included; the scripts download them from Apple. GPL-2.0, like Skeuse. Not affiliated with Apple. The name is Apple's own codename for iOS 6.0.
+No copyrighted Apple firmware, keys, or proprietary binaries are committed to this repository. Licensed under **GPL-2.0-or-later** (see `LICENSE`), matching Skeuse and Sundance. Not affiliated with Apple.
