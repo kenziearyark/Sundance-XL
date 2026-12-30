@@ -20,7 +20,7 @@ Apple never released iOS 6.1.4 for iPads, so the iPad port uses a native **iOS 6
 
 ## Target Devices
 
-- **Wi-Fi (Priority 1):** `iPad4,1` (`J71AP`, iPad Air), `iPad4,4` (`J85AP`, iPad mini 2), `iPad4,7` (`J85mAP`, iPad mini 3) — boot chain, kernel, SSH ramdisk, and rootfs all build cleanly
+- **Wi-Fi (Priority 1):** `iPad4,1` (`J71AP`, iPad Air), `iPad4,4` (`J85AP`, iPad mini 2), `iPad4,7` (`J85mAP`, iPad mini 3) boot chain, kernel, SSH ramdisk, and rootfs all build cleanly
 - **Cellular (Priority 2, deferred baseband):** `iPad4,5` (`J86AP`, iPad mini 2 Cellular) also has its SSH ramdisk and Wi-Fi-first rootfs built & verified; `iPad4,2` (`J72AP`), `iPad4,3` (`J73AP`), `iPad4,6` (`J87AP`), `iPad4,8` (`J86mAP`), `iPad4,9` (`J87mAP`) have boot chains and kernels built cleanly
 - **Upstream reference (preserved):** `iPhone6,1` (`N51AP`, iPhone 5s GSM)
 
@@ -37,7 +37,7 @@ DEVICE=iPad4,1 ./tools/sshrd.sh
 venv/bin/python tools/test_a7_port.py
 ```
 
-For full build, SSH ramdisk, install, tethered boot, and recovery steps, see [device/ipad/README.md](device/ipad/README.md). To resume development or real-hardware bring-up (including with another AI), start at [docs/WORKLOG.md](docs/WORKLOG.md).
+For full build, SSH ramdisk, install, tethered boot, and recovery steps, see [device/ipad/README.md](device/ipad/README.md).
 
 ## Linux USB / `gaster` Troubleshooting
 
