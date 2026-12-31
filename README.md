@@ -57,7 +57,7 @@ For full build, SSH ramdisk, install, tethered boot, and recovery steps, see [de
 
 ## Recovery
 
-Enter DFU mode (black screen) and restore to the latest signed iOS 12 using Finder, iTunes, or [Legacy iOS Kit](https://github.com/LukeZGD/Legacy-iOS-Kit).
+Enter DFU mode and restore to the latest signed iOS 12 using Finder, iTunes, or [Legacy iOS Kit](https://github.com/LukeZGD/Legacy-iOS-Kit).
 
 ## Credits & License
 
