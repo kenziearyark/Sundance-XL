@@ -1,0 +1,5 @@
+#!/bin/bash
+# Launch the Sundance-XL desktop installer & one-click tethered booter.
+set -euo pipefail
+P=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+exec "$P/ios6" gui "$@"

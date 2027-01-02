@@ -21,6 +21,7 @@ if grep -q 'PWND:' <<<"$q"; then
   echo "Already pwned; resetting DFU state..."
   "$B/gaster" reset
 else
+  echo "Running checkm8 (gaster pwn). If prompted 'Unplug and replug', unplug the cable until disconnected, then plug it back in (usually 2 times)."
   "$B/gaster" pwn; "$B/gaster" reset
 fi
 echo "[1/6] iBSS"; "$B/irecovery" -f iBSS.img4; sleep 3

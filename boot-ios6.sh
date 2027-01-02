@@ -30,6 +30,7 @@ if grep -q 'PWND:' <<<"$q"; then
   echo "Already pwned; resetting DFU state..."
   "$B/gaster" reset
 else
+  echo "Running checkm8 (gaster pwn). If prompted 'Unplug and replug', unplug the cable until disconnected, then plug it back in (usually 2 times)."
   "$B/gaster" pwn; "$B/gaster" reset
 fi
 echo "[1/4] iBSS"; "$B/irecovery" -f iBSS.img4; sleep 3
@@ -41,4 +42,4 @@ sn=$("$B/irecovery" -q 2>/dev/null | sed -n 's/^SNON: *//p' | tr -d ' \r') || sn
 [ -z "$RD" ] || { echo "[3/4] iOS 6 ramdisk"; "$B/irecovery" -f "$RD"; "$B/irecovery" -c ramdisk; }
 echo "[3/4] DeviceTree"; "$B/irecovery" -f DeviceTree.img4; "$B/irecovery" -c devicetree
 echo "[4/4] $KC"; "$B/irecovery" -f "$KC"; "$B/irecovery" -c bootx || true
-echo ">> Sent to $NAME ($DEV). Photograph the text on the screen. To exit: hold Power+Home until the Apple logo."
+echo ">> Sent to $NAME ($DEV). Watch the device screen as it starts. To exit: hold Power+Home until the Apple logo."

@@ -111,18 +111,39 @@ setup() {
   say "Ready. Next: DEVICE=$DEV ./ios6 install (erases the device)"
 }
 built() { [ -s "$(result rootfs)" ] && [ -s "$(result iboot)" ] && [ -s "$(result kernel)" ]; }
+boot_ready() { [ -s "$(result iboot)" ] && [ -s "$(result kernel)" ] && [ -s "$(result prepare)" ]; }
 
-mode() { "$B/irecovery" -q 2>/dev/null | sed -n 's/^MODE: *//p' | head -1 || true; }
+usb_dfu_present() {
+  local d
+  for d in /sys/bus/usb/devices/*/idVendor; do
+    [ "$(cat "$d" 2>/dev/null || true)" = "05ac" ] || continue
+    [ "$(cat "${d%idVendor}idProduct" 2>/dev/null || true)" = "1227" ] && return 0
+  done
+  return 1
+}
+
+run_root() {
+  if [ "$(id -u)" -eq 0 ] || "$B/irecovery" -q >/dev/null 2>&1; then
+    "$@"
+  else
+    sudo env "KIT=$KIT" "THEOS=$THEOS" "DEVICE=$DEV" "NO_JB=${NO_JB:-0}" "$@"
+  fi
+}
+
+mode() {
+  if usb_dfu_present; then echo DFU; return; fi
+  "$B/irecovery" -q 2>/dev/null | sed -n 's/^MODE: *//p' | head -1 || true
+}
 dfu() { # wait for DFU mode, with instructions
   if [ -d /sys/module/apple_mfi_fastcharge ]; then echo "The kernel module apple_mfi_fastcharge disturbs DFU mode. Unloading it until the next restart (sudo):"; sudo modprobe -r apple_mfi_fastcharge; fi
-  [ "$(mode)" = DFU ] && { good "the phone is in DFU mode"; ev dfu ok; return; }
-  say "Put the phone into DFU mode (${1:-cable connected})"; local try i
+  [ "$(mode)" = DFU ] && { good "the device is in DFU mode"; ev dfu ok; return; }
+  say "Put the device into DFU mode (${1:-cable connected})"; local try i
   for try in 1 2 3 4 5; do
     echo "  Hold POWER and HOME together, and press Enter at the same moment."; ev ask dfu; read -r _ || die "no answer"
-    for i in {10..1}; do ev dfu both $i; printf '\r  keep holding POWER + HOME: %2d ' $i; sleep 1; done; printf '\r  now let go of POWER, keep holding HOME      \n'
+    for i in {10..1}; do ev dfu both $i; printf '\r  keep holding POWER + HOME: %2d ' $i; sleep 1; [ "$(mode)" = DFU ] && { echo; good "DFU mode, let go"; ev dfu ok; return; }; done; printf '\r  now let go of POWER, keep holding HOME      \n'
     for i in {15..1}; do ev dfu home $i; printf '\r  keep holding HOME: %2d ' $i; sleep 1; [ "$(mode)" = DFU ] && { echo; good "DFU mode, let go"; ev dfu ok; return; }; done
     ev dfu retry; echo; echo "  Not in DFU mode. The screen must stay black; with a logo or a cable on it, just try again."
-  done; die "No DFU mode. Another cable (USB-A, no hub) often helps."
+  done; die "No DFU mode. Another cable (USB-A, or a plain USB 2.0 hub on AMD) often helps."
 }
 
 install() {
@@ -137,18 +158,22 @@ T
   ev ask yes; read -r -p "Type yes to go on: " a; [ "$a" = yes ] || die "cancelled, nothing was changed"
   mkdir -p work/flash; trap './usb-ssh.sh undo || true' EXIT
   rm -f work/flash/CHECK_OK # the check belongs to this phone and this moment, so it is made every time
-  ev phase check; say "1/3  Looking at the storage (read-only)"; dfu; ./boot-ssh.sh check; ./disk-check.sh; local d st; d=$(ls -d work/flash/check-* | tail -1)
+  ev phase check; say "1/3  Looking at the storage (read-only)"; dfu; run_root ./boot-ssh.sh check; ./disk-check.sh; local d st; d=$(ls -d work/flash/check-* | tail -1)
   st=$(python3 -I third_party/Skeuse/tools/skeuse_gpt.py state "$d/head6.bin" "$d/tail.bin") || die "The partition table could not be read or its two copies differ. Stopping; nothing was changed. Report: $d/report.txt"
   case $st in stock|dualboot|replaced|clean) good "known layout ($st), both copies agree"; echo "$st, checked by ./ios6 $(date +%F)" > work/flash/CHECK_OK;; *) die "Unknown partition layout. Stopping; nothing was changed. Report: $d/report.txt";; esac
-  ev phase table; say "2/3  Partition table"; dfu "restart it out of the last step if needed"; ./boot-ssh.sh install; ./flash-ios6.sh | tee work/flash/run.log
-  if grep -q '^clean GPT written' work/flash/run.log; then ev phase write; say "3/3  Writing iOS 6 (do not touch the cable)"; sleep 5; dfu "the phone restarts by itself first; that is fine"; ./boot-ssh.sh install; ./flash-ios6.sh | tee work/flash/run.log; fi
+  ev phase table; say "2/3  Partition table"; dfu "restart it out of the last step if needed"; run_root ./boot-ssh.sh install; ./flash-ios6.sh | tee work/flash/run.log
+  if grep -q '^clean GPT written' work/flash/run.log; then ev phase write; say "3/3  Writing iOS 6 (do not touch the cable)"; sleep 5; dfu "the device restarts by itself first; that is fine"; run_root ./boot-ssh.sh install; ./flash-ios6.sh | tee work/flash/run.log; fi
   grep -q '^Flashed' work/flash/run.log || die "The installation did not finish; send work/flash/run.log."
   rm -f work/flash/CHECK_OK
   ev phase first; say "Installed. Now the first start."; ./usb-ssh.sh undo || true; trap - EXIT; boot
 }
-boot() { built || die "Run DEVICE=$DEV ./ios6 setup first."; dfu; ./boot-ios6.sh full; say "Legacy iOS is starting on $NAME ($DEV)."; }
+boot() { boot_ready || die "Boot files missing for $NAME ($DEV). Run DEVICE=$DEV ./ios6 setup first."; dfu; run_root ./boot-ios6.sh full; say "Legacy iOS is starting on $NAME ($DEV)."; }
 
 gui() {
+  if [ "${USE_QT:-0}" != "1" ] && python3 -c 'import gi; gi.require_version("Gtk","4.0"); gi.require_version("Adw","1")' 2>/dev/null; then
+    python3 "$P/gui/sundance_xl_gui.py"
+    return
+  fi
   local py=python3; if ! python3 -c 'import PySide6.QtWidgets' 2>/dev/null; then py=$P/work/gui-venv/bin/python
     "$py" -c 'import PySide6.QtWidgets' 2>/dev/null || { echo "Getting the window's toolkit (Qt, 85 MB, once)..."; mkdir -p work; python3 -m venv work/gui-venv && work/gui-venv/bin/pip -q install PySide6-Essentials==6.12.1; } || return 1; fi
   "$py" gui/ios6gui.py
