@@ -31,6 +31,9 @@ PY
   rm -rf "$DDIR/camera"; $PY device/build_camera.py "$IOS10_DIR" "$DDIR/camera" "$DEV"
   rm -rf "$DDIR/video"; VIDEO_ALSO_H4=1 $PY device/build_video.py "$IOS10_DIR" "$W/ios6_ipad" "$DDIR/video"
   mkdir -p "$DDIR/web"; $PY device/build_web.py "$DDIR/web"; $PY device/build_safari.py "$DDIR/libSkeuSECompat.dylib" "$DDIR/web"
+  if [ "${NO_APPLEID:-0}" != "1" ]; then
+    rm -rf "$DDIR/appleid"; $PY device/ipad/build_appleid.py --ios10 "$IOS10_DIR" --out "$DDIR/appleid"
+  fi
   $PY device/ipad/port_rootfs_ipad.py --model "$DEV" --ios6 "$W/ios6_ipad" --ios6-owners "$W/ios6_ipad_owners.json" \
       --ios10 "$IOS10_DIR" --stage "$W/stage_$BOARD" --owners "$W/owners_$BOARD.json" --device-dir "$DDIR"
   $PY $T/build_flash_image.py --no-jb --staging "$P/$W/stage_$BOARD" --owners "$P/$W/owners_$BOARD.json" \

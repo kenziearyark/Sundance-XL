@@ -611,9 +611,19 @@ def main() -> None:
     if wifi_only_mode:
         for d in ("com.apple.CommCenter", "com.apple.CommCenterClassic", "com.apple.CommCenterLite", "com.apple.CommCenterRootHelper", "com.apple.CommCenterMobileHelper"):
             park_daemon(d)
-    for mdir in ("private/var/mobile/Library/FairPlay", "private/var/mobile/Library/Logs", "private/var/mobile/Media/iTunes_Control/iTunes"):
+    for mdir in (
+        "private/var/mobile/Library/FairPlay",
+        "private/var/mobile/Library/Logs",
+        "private/var/mobile/Library/Caches/com.apple.adid",
+        "private/var/mobile/Library/Caches/com.apple.akd",
+        "private/var/mobile/Media/iTunes_Control/iTunes",
+    ):
         os.makedirs(S(mdir), exist_ok=True)
         own[mdir] = [501, 501, 0o755, stat.S_IFDIR]
+    appleid_dir = os.path.join(devdir, "appleid")
+    if os.environ.get("NO_APPLEID") != "1" and os.path.isdir(appleid_dir):
+        print("[appleid] Installing native Apple ID (Anisette + GrandSlam 2FA) stack ...")
+        copy_tree_from_dir(appleid_dir)
     json.dump(own, open(a.owners, "w"))
     for w in warn:
         print("WARNING:", w)

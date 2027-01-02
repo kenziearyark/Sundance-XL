@@ -25,6 +25,7 @@ Every BT HCD mapping, `.mtprops`, and audio tuning directory above was verified 
 - `port_rootfs_ipad.py` — Stages an iPad-native iOS 6.1.3 rootfs using `device/profiles.py` (iPad capabilities, board IDs, POSIX shell/coreutils & OpenSSH runtime, `BCM4324B5` Wi-Fi & pinned-SHA-256 BlueTool HCD firmware, multitouch `.mtprops` with `DisablePowerForUILock`, M7 Oscar, audio tunings, GPU, video including `H264H4`/`MP4VH4`, `OV5690` camera setfiles, Safari `skeuse_webd2`/`skeuse_tlsd` + `MobileSafari` `LSEnvironment`, OTA block, `backboardd` touch fix, Wi-Fi-only capability/daemon stripping).
 
 - `build_jb_bootstrap.py` + `jb_packages.json` — Linux-native Cydia 1.1.30 + `apt7` + `dpkg` + `rtadvd` bootstrap (37 MD5-pinned Telesphoreo packages, auto-run by `build-rootfs.sh` unless `NO_JB=1`).
+- `build_appleid.py` + `appleid/` — Native Apple ID stack (`apple_root_ca.der` extracted from `ios10_ipad` DSC64, `libSkeuSEAdidShim.dylib` with `LC_DYLD_INFO` addend preservation, `libSkeuSEAkd10Shim.dylib` with pinned Apple Root CA + RFC 5280 AIA chasing, `sundance_gsad` GrandSlam SRP-6a + 2FA helper, `SundanceAppleID.{dylib,plist}` native 6-digit prompt, `com.sundance.{adid10,akd10,gsad}.plist`, auto-run by `build-rootfs.sh` unless `NO_APPLEID=1`).
 
 ## Desktop UI & CLI Build / Boot Workflow
 
@@ -69,6 +70,7 @@ Recovery: enter DFU mode and restore to the latest signed iOS 12 using Finder, i
 ## Known Gaps Before Hardware Bring-Up
 
 - **Global `libSkeuSECompat.dylib` injection (`com.skeuse.substrate.plist`):** Intentionally deferred on iPad until real-hardware testing because upstream `libSkeuSECompat.dylib` includes iPhone-oriented modules (`skeuse_model5.c` spoofing `iPhone5,1`/`N41AP` unless `/private/var/tmp/skeuse_no_model5` exists, `skeuse_sbfix.c` checking `fairplayd.N41`/`iPhone8,4`, and `libSkeuSESafari.c` `320x460`/`640x920` zero-bounds fallback). Right now `libSkeuSECompat.dylib` is injected only into `MobileSafari.app` (`LSEnvironment`), `installd`, `lockbot`, and the GPU/video dylibs that link against it.
+- **Never patch `dyld_shared_cache_armv7s` while booted into iOS 6:** `dyld` slides `map[1]` (`__DATA`) in the live page cache; copying or rewriting the file from a live boot persists slid pages to disk and causes `pid 1: launchd` to `SIGBUS` (`namespace 2 subcode 0xa`) on the next cold boot. Always patch `dyld_shared_cache_armv7s` from the SSH ramdisk (or rebuild via `build-rootfs.sh`).
 - **Bluetooth module vendor (`MUR` vs `USI`):** Both HCD blobs are staged in `/private/etc/bluetool/`; the generated boot script currently defaults to `MUR` (matching upstream 5s convention) and needs verification on real hardware.
 - **Cellular baseband / Touch ID Mesa:** Cellular models (`iPad4,2`/`4,3`/`4,5`/`4,6`/`4,8`/`4,9`) build boot chains and kernels, and `iPad4,7..4,9` build rootfs without Mesa; baseband and Touch ID bring-up remain deferred until Wi-Fi models boot on real hardware.
 - **Real hardware testing:** No physical A7 iPad is currently attached; every iPad build result is code/binary/artifact/Unicorn-emulation validated only. See [docs/COMPATIBILITY.md](../../docs/COMPATIBILITY.md).

@@ -244,3 +244,78 @@ Verified via `api.ipsw.me/v4/device/<id>`, Apple `14D27` `BuildManifest.plist`, 
   - Verified with temporary `/Library/MobileSubstrate/DynamicLibraries/VetArchTest.dylib` (in-memory `vm_protect` patch of the exact same 12 bytes, since `CydiaSubstrate`'s `MSHookFunction` is a no-op here): `NXGetLocalArchInfo()` returned `name=armv7s ct=12 cst=11 desc="arm v7s"`.
   - Veteris launched cleanly, survived past the 20–30 s watchdog (cleared `skeuse_tweaks_loading.Veteris`), and rendered its full `Queue` UI (`Doodle Jump HD` downloading) in a live IOSurface capture (`fb_dump 4`).
   - Note: `VetArchTest.{dylib,plist}` is left on `iPad4,5` only to cover the current boot session until the next tethered reboot activates the patched DSC on disk; remove it after rebooting (and remember `veteris_crash_reporting_enabled` is still `False` in `com.victorlobe.veteris.plist` from earlier testing — safe to re-enable once confirmed). All `work/rootfs/image_*` archives still need a full `DEVICE=iPad4,x ./build-rootfs.sh` rebuild before any future reflash.
+
+## 2027-01-02 — Native Apple ID Stack (Anisette + GrandSlam SRP-6a + 2FA + `fairplayd.P102`)
+
+- **Components added** (built automatically by [build-rootfs.sh](build-rootfs.sh) and staged by [device/ipad/port_rootfs_ipad.py](device/ipad/port_rootfs_ipad.py); opt out with `NO_APPLEID=1`):
+  - [device/ipad/build_appleid.py](device/ipad/build_appleid.py) — extracts `apple_root_ca.der` (`1215` B, SHA-256 `b0b1730ecbc7ff4505142c49f1295e6eda6bcaed7e2c68c5be91b5a11001f024`) from `ios10_ipad` `dyld_shared_cache_arm64` into `private/etc/ssl/apple_root_ca.der` (never `etc/ssl/`, so `tar` extraction preserves `/etc -> private/etc`), compiles the arm64/armv7s binaries & shims, strips `adid`'s embedded LaunchDaemon plist entitlements quirk, and emits `com.sundance.{adid10,akd10,gsad}.plist` (`UserName=mobile`, no `GroupName`).
+  - [device/ipad/appleid/apple_tls_pin.h](device/ipad/appleid/apple_tls_pin.h) — cryptographic Apple Root CA chain verifier (`gsa.apple.com` / `*.apple.com` + leaf CN match). Uses `kSecPaddingPKCS1SHA256 = 0x8004` / `kSecPaddingPKCS1SHA1 = 0x8002`, snapshots peer certs before `SecTrustEvaluate()`, and when iOS 10 `Security.framework` exposes only `[leaf]` without `trustd`, chases the leaf's ASN.1 `IA5String` (`0x86`) `http://certs.apple.com/*.der` AIA `caIssuers` URL over plain TCP, verifying `intermediate -> pinned Apple Root CA` and `leaf -> intermediate` before caching in RAM.
+  - [device/ipad/appleid/adid_shim.c](device/ipad/appleid/adid_shim.c) — `LC_DYLD_INFO` bind rebinding preserving `BIND_OPCODE_SET_ADDEND_SLEB` (`0x60`) addends (prevents `SIGBUS` in iOS 10.2.1 `adid`).
+  - [device/ipad/appleid/akd_shim.c](device/ipad/appleid/akd_shim.c) — `0600` UNIX socket bridge (`skeuse_akd10.sock`, `getpeereid` uid `0`/`501`), `AKURLSession` TLS pinning, and `xpc_transaction_begin()` so iOS 10 `akd` does not self-kill via `xpc_transaction_exit_clean()` after ~10 s idle.
+  - [device/ipad/appleid/sundance_gsad.c](device/ipad/appleid/sundance_gsad.c) — GrandSlam SRP-6a + 2FA helper (`skeuse_gsad.sock`, `0600`, `getpeereid` uid `0`/`501`), dynamic `hw.machine` `X-MMe-Client-Info`, TLS pinning on both `AIASSession` and custom `SundanceGSASessionDelegate`, RAM-only 120 s TTL, `secure_zero()`, no secret logging.
+  - [device/ipad/appleid/sundance_appleid.c](device/ipad/appleid/sundance_appleid.c) + `SundanceAppleID.plist` — native 6-digit 2FA alert (`UIAlertView` / `CFUserNotification`) for `AAAccount`, `AuthenticateAttemptOperation` (`itunesstored`), and `IMDAppleIDRegistrationCenter` (`imagent`; `msg userInfo` selector still unverified on real account), plus App Store fallback hooks only when `libSkeuSECompat.dylib` (`_os_log_default`) is absent. Kill switch: `/private/var/tmp/sundance_no_appleid`.
+- **Kernel fix:** [tools/make_kernel_a7.py](tools/make_kernel_a7.py) repoints the iPad `aes_bb8` `fairplayd` gate (`j71`/`j85`/`j85m`, leaving `n51` untouched) from `/usr/sbin/fairplayd.N41` to `/usr/sbin/fairplayd.P102` (cave trailing zeroes at `fp_fo + 0x2c`). Repacked and round-trip verified `boot/{j71,j72,j73,j85,j86,j87,j85m,j86m,j87m}/kernel.stage3.{im4p,img4}`.
+- **Bugs caught & fixed during live `iPad4,5` bring-up:**
+  1. `tar -xpf -` with `etc/ssl/` replaced iOS's `/etc -> private/etc` symlink (broke `getpwnam("mobile")`, `launchd` exit `3`). Restored symlink live and switched `build_appleid.py` to `private/etc/ssl/`.
+  2. `kSecPaddingPKCS1SHA256`/`SHA1` were `0x4004`/`0x4002` instead of `0x8004`/`0x8002`.
+  3. `SecTrustGetCertificateCount()` only returned `1` (`[leaf]`) without `trustd` (and `SecTrustSerialize()` crashed `akd`), fixed via RFC 5280 AIA chasing (`appleserverauthca1.der`, verified against `Apple Root CA`) using exact ASN.1 `0x86` `IA5String` length (fixing trailing `0x30`/`'0'` `SEQUENCE` byte).
+  4. `skeuse_akd10` exited with `signal 9` every ~10 s via `xpc_transaction_exit_clean`; fixed with `xpc_transaction_begin()`.
+- **Live verification on `iPad4,5` (zero real credentials used):**
+  - Removed temporary test artifacts (`/usr/libexec/*_t`, `/private/var/tmp/ani_test`, `com.skeuse.{adid10,akd10}.test`, host `work/flash/{ani_test,appleid_probe}`).
+  - All 3 daemons stay running steadily as `mobile:mobile` (`com.sundance.adid10` PID `6536`, `com.sundance.gsad` PID `6809`, `com.sundance.akd10` PID `6917`) with `0600` sockets and `adi.pb` (`442` B) preserved.
+  - `skeuse_akd10.sock` returned `AKD=OK otp_len=40 mid_len=80 rinfo=50660608` (18+ s single PID, zero SSL errors).
+  - `skeuse_gsad.sock` with dummy `@icloud.com` credentials returned `GSAD=RSP magic=0x52415347 status=0 plen=0` (`GSA_STATUS_PASSTHROUGH`).
+  - `py_compile` passed on `build_appleid.py`, `port_rootfs_ipad.py`, `make_kernel_a7.py`; `bash -n build-rootfs.sh` passed.
+  - **Still pending user/reboot verification:** real 2FA Apple ID sign-in in Settings → iCloud & Settings → iTunes & App Stores, FairPlay App Store purchase after a tethered reboot (activates repacked `kernel.stage3.img4` with `fairplayd.P102`), iMessage/FaceTime (`IMDAppleIDRegistrationCenter`), and full `DEVICE=iPad4,x ./build-rootfs.sh` rebuild before any future reflash. `iCloud Drive`/`ubd` sync remains incomplete upstream in Skeuse.
+
+## 2027-01-02 — Real-Hardware Apple ID 2FA + PET Breakthrough on `iPad4,5`
+
+- **Fixes from live `iPad4,5` sign-in testing:**
+  1. [device/ipad/appleid/SundanceAppleID.plist](device/ipad/appleid/SundanceAppleID.plist): converted from OpenStep to XML plist and added `<key>Mode</key><string>Any</string>` (without it `skeuse_tweaks` ANDed `Bundles` and `Executables`, so no process matched).
+  2. [device/ipad/appleid/sundance_appleid.c](device/ipad/appleid/sundance_appleid.c):
+     - Switched primary 2FA prompt from in-process `UIAlertView` (frozen while `Preferences` holds `beginIgnoringInteractionEvents` during sign-in) to SpringBoard `CFUserNotification`, and fixed `UIAlertView` fallback delegate lifetime.
+     - Fixed `CFUserNotificationGetResponseValue` call from 2 args `(notif, 0)` (crashed with `EXC_BREAKPOINT` at `+0x6404`) to 3 args `(notif, kCFUserNotificationTextFieldValuesKey, 0)` with `CFString` type check.
+     - Retained `error` across `dispatch_async` (fixed `SIGABRT` in `AppleAccountSettings + 0x666e` when falling back on error) and dispatched PET retry + completion handler on the main queue.
+     - Added direct `GSA_STATUS_OK` handling on `GSA_CMD_BEGIN` for already-trusted devices.
+  3. [device/ipad/appleid/sundance_gsad.c](device/ipad/appleid/sundance_gsad.c):
+     - Switched 2FA code validation from `/auth/verify/trusteddevice/securitycode` (HTTP `500`) to `/grandslam/GsService2/validate` with `security-code`, `X-Apple-I-SRL-NO`, and `X-Apple-I-TimeZone`, plus XML plist `ec` parsing (`-21669` -> retry prompt).
+     - Extracted `com.apple.gs.idms.pet` directly from `CopyProvidedData(ctx, true)["t"]` (`CopyAppTokensOptions` had returned `err=2`).
+     - Added shared `fetch_pet_from_ctx()` used by both already-trusted `handle_begin` (`ec=0`, empty `au`) and post-`validate` `handle_submit`.
+     - Added non-secret numeric status logging only (zero passwords, codes, tokens, or emails).
+- **Verified live on `iPad4,5` with user's real 2FA Apple ID:**
+  - SRP-6a password auth: `begin ec=0 au=trustedDeviceSecondaryAuth http=200`.
+  - 6-digit 2FA push + native `CFUserNotification` prompt + `GsService2/validate`: `http=200 ec=0`.
+  - Device (`adi.pb`) is now trusted by Apple: `begin_srp ctx=1 ec=0 au=`.
+  - Genuine `com.apple.gs.idms.pet` token extracted: `pet(begin_spd) tok=spd tokens=0 err=0 status=2`.
+  - `Preferences` retried `POST https://setup.icloud.com/setup/login_or_create_account` with `Authorization: Basic` PET (`auth_len=710`).
+- **Remaining blocker for `Settings -> iCloud`:**
+  - `setup.icloud.com/setup/login_or_create_account` returns `400 Missing absinthe header or nas qualify header` (confirmed from host test with dummy 500-char password) because `skeuse_sbfix.c` strips `X-Mme-Nas-Qualify: LTQyMDUy` (`-42052`).
+  - Live `iPad4,5` is still running the pre-patch kernel (`aes_bb8` gated to `fairplayd.N41` instead of `fairplayd.P102`). Next step: tethered reboot into the repacked `boot/j86/kernel.stage3.img4` (activates `fairplayd.P102` `aes_bb8` + on-disk Veteris DSC patch) and re-check `absinthed` / `X-Mme-Nas-Qualify` and `Settings -> iTunes & App Stores`.
+  - Note: `/private/var/tmp/skeuse_tweaks_loading.Preferences` triggers safe mode if `Preferences` is `kill -9`'d twice within 20 s of launch; clear `skeuse_tweaks_{loading,fail}.Preferences` when deploying live.
+
+## 2027-01-02 — Cold-Boot Panic Fix, `fairplayd.P102` `stage3`, and Working App Store 2FA Sign-In
+
+- **Cold-boot `launchd` `SIGBUS` (`namespace 2 subcode 0xa`) panic — FIXED:**
+  - Symptom: after the previous live DSC replacement, cold-booting `iPad4,5` panicked at `pid 1: launchd` (`45 pages, 1 thread`, `Initproc exited -- exit reason namespace 2 subcode 0xa`).
+  - Root cause: `dyld` slides `dyld_shared_cache_armv7s` `map[1]` (`0x9552000..0xb000000`, `__DATA`) by `+0x0011e000` in the live page cache; running `cp -p` / `mv -f` on the booted iPad wrote those slid `__DATA` pages to disk.
+  - Fix: disabled `/private/etc/launchd.conf` (`-> launchd.conf.disabled`), removed `VetArchTest.{dylib,plist}`, and restored unslid `map[1]` from `work/rootfs/stage_j86/` (exact SHA-256 `045d71b785453bcb3cbcb23580dcc9e0a044515dd0fa3adf0965cda8e66ec61c` with `_NXGetLocalArchInfo` `47f6b820c0f2ba1078447047`).
+  - **Rule going forward:** never copy, rewrite, or replace `dyld_shared_cache_armv7s` while booted into iOS 6 — always patch it from the SSH ramdisk or during `build-rootfs.sh`.
+- **Fresh cold boot on `boot/j86/kernel.stage3.img4` (`fairplayd.P102` `aes_bb8`):**
+  - Verified `com.sundance.{adid10,akd10,gsad}`, `com.apple.fairplayd.P102`, and `com.apple.absinthed` all started cleanly on cold boot.
+  - Tightened [device/ipad/appleid/SundanceAppleID.plist](device/ipad/appleid/SundanceAppleID.plist) to `Executables`-only (`Preferences`, `Setup`, `AppStore`, `MobileStore`, `itunesstored`, `imagent`) and deployed live: `skeuse_tweaks.c` matches `Bundles` against loaded `/<name>.framework/` paths, so `Mode=Any` + `com.apple.Preferences` had been loading `SundanceAppleID.dylib` into unrelated apps (`Pou`, `TalkingBenIpad`, `YouTube`, `gta3sa`).
+  - Fixed `/var/mobile/Library/Caches/sundance_gsad` directory permissions from `0600` to `0700` (silences `Cache.db Error=14`).
+- **App Store / iTunes & App Stores 2FA Apple ID sign-in — WORKING LIVE on `iPad4,5`:**
+  1. `itunesstored.log` showed `-[SignInResponse accountName]: unrecognized selector` — iOS 6.1.3 `SignInResponse` exposes `userName` / `password`, not `accountName`. Fixed in [device/ipad/appleid/sundance_appleid.c](device/ipad/appleid/sundance_appleid.c) with `respondsToSelector:` guards and swapping/restoring both `SignInResponse.password` and `_authenticationContext.initialPassword` during PET retry.
+  2. Temporary HTTP status logging caught `auth.itunes.apple.com/auth/v1/native/fast` returning `301`/`302` (`SSErrorDomain code=2: Cannot connect to iTunes Store`) because `skeuse_appstore.c` appends a trailing `/` to `authenticateAccount` (only valid for legacy `MZFinance.woa/wa/authenticate`). Verified from host: `POST /auth/v1/native/fast` returns `200` plist, while `/auth/v1/native/fast/` returns `301`/`302`/`403`/`404`/`204`/`503`. Added `strip_fast_slash()` in `sundance_appleid.c` (`ISURLOperation newRequestWithURL:` + `ISURLBag valueForKey:/urlForKey:`).
+  3. Live verification on `iPad4,5` with user's 2FA Apple ID: `http auth.itunes.apple.com/auth/v1/native/fast status=200` -> `handle is_retry=0 rtype=2` -> `handle is_retry=1 ok=1 rtype=0 ftype=0` (`pet_len=503`, `swapped_sir=1`, `sendAuth ok=1`), followed by `200` responses from `p23-buy.itunes.apple.com` (`checkEBookDownloadQueue`, `checkAppDownloadQueue`, `checkDownloadQueue`, `enabledMediaTypes`).
+  4. Removed temporary `itunes_log` instrumentation from `sundance_appleid.c` before committing.
+- **`Settings -> iCloud` status (left as documented limitation):**
+  - `GET https://setup.icloud.com/setup/qualify/cert?ver=P3.13.0` returns `200` (`2385` B; embedded Apple certificates expired 2014-03-24 / 2019-01-26).
+  - With an entitled `AASigningSession` probe on `iPad4,5`, `com.apple.absinthed` called `IORegistryEntryFromPath("IODeviceTree:/product")` -> `IORegistryEntryCreateCFProperty("product-id")` (receiving `iPad4,5`'s `product-id`) and returned `-42052` before opening `IOAESAccelerator` or calling `MGCopyAnswer`.
+  - Without a valid `X-Mme-Nas-Qualify` header, `POST https://setup.icloud.com/setup/login_or_create_account` returns `HTTP 400` (`Missing absinthe header or nas qualify header`). Left untouched (no attestation bypass attempted).
+  - Note: Apple's `configurations/init?context=settings` bag also exposes `loginDelegates` (`https://setup.icloud.com/setup/iosbuddy/loginDelegates`), which is a separate endpoint with a different response class.
+- **Open items for next session:**
+  - Free app download / `Purchased` test in App Store (validates `fairplayd.P102` download/DRM path).
+  - `iMessage` / `FaceTime` (`IMDAppleIDRegistrationCenter` `msg userInfo` selector check).
+  - Full `DEVICE=iPad4,x ./build-rootfs.sh` rebuild before any future reflash (existing `work/rootfs/image_*` predate the Veteris DSC fix and Apple ID stack).
+  - Secondary items: `iCloud Drive`/`ubd`, `mediaserverd` crash, `ReportCrash` crash, `skeuse_tlsd`/`skeuse_webd2` DSC64 warnings, Safari `.mobileconfig` handoff, full audio/BT/sleep-wake checks, and optional cellular support.

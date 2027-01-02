@@ -228,6 +228,25 @@ def main():
             assert got == old, f"{g}: {desc}: got {got:#x}, expected {old:#x}"
             struct.pack_into("<Q", b, v2f(v), new)
 
+        # A7 iPads ship /usr/sbin/fairplayd.P102 instead of iPhone's fairplayd.N41.
+        # Repoint the aes_bb8 gate's first `adr x1` to "/usr/sbin/fairplayd.P102\0"
+        # placed in the cave's 44-byte trailing zero slot (str_fo + 0x2c).
+        if g != "n51" and stage == 2:
+            fp_old = b"/usr/sbin/fairplayd.N41\0"
+            fp_new = b"/usr/sbin/fairplayd.P102\0"
+            fp_fo = b.find(fp_old)
+            if fp_fo >= 0:
+                new_fo = fp_fo + 0x2c
+                adr_fo = fp_fo - 0x34
+                assert not any(b[new_fo:new_fo + len(fp_new)]), f"{g}: fairplayd.P102 slot not zero at {new_fo:#x}"
+                orig_adr = struct.unpack_from("<I", b, adr_fo)[0]
+                assert (orig_adr & 0x9f00001f) == 0x10000001, f"{g}: expected adr x1 at {adr_fo:#x}, got {orig_adr:#x}"
+                delta = (f2v(new_fo) - f2v(adr_fo))
+                new_adr = 0x10000001 | ((delta & 3) << 29) | (((delta >> 2) & 0x7ffff) << 5)
+                b[new_fo:new_fo + len(fp_new)] = fp_new
+                struct.pack_into("<I", b, adr_fo, new_adr)
+                print(f"  aes_bb8 fairplayd gate: {fp_old[:-1].decode()} -> {fp_new[:-1].decode()} (@ {f2v(new_fo):#x})")
+
         open(f"work/v2/{g}.stage{stage}.raw", "wb").write(b)
         nchg = sum(b[i:i + 4] != T[i:i + 4] for i in range(0, len(T), 4))
         print(f"{g} stage{stage}: {used} clusters + 5 fixes - commpage mirror, {skipped} skipped, {nchg} words changed")
