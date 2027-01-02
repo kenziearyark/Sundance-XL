@@ -11,7 +11,7 @@ Sundance-XL extends [Sundance](https://github.com/RosemGuy/Sundance) (iPhone 5s 
 Apple never released iOS 6.1.4 for iPads, so the iPad port uses a native **iOS 6.1.3 (`10B329`)** userland base (`iPad3,5` IPSW) rather than Skeuse's iPhone 6.1.4 overlay.
 
 > [!WARNING]
-> - **Not yet booted on real A7 iPad hardware.** Boot chains and patched kernels for all 9 A7 iPads, plus SSH ramdisks and rootfs images for `iPad4,1`, `iPad4,4`, `iPad4,5` (Wi-Fi-first), and `iPad4,7`, build and pass automated/emulation checks. Real-hardware DFU testing has started on `iPad4,5` (`J86AP`, `BDID:0x0c`), currently blocked at `gaster pwn` `Stage: SETUP` on an AMD Ryzen 9 5900HX `xhci_hcd` host without a USB 2.0 hub. See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) and [docs/WORKLOG.md](docs/WORKLOG.md).
+> - **Verified on real `iPad4,5` (`J86AP`, `BDID:0x0c`) hardware:** boots to the native iOS 6.1.3 (`10B329`) Home Screen with A7 GPU acceleration (portrait + landscape fixed), Wi-Fi, M7 Oscar, rear camera, USB SSH, and Cydia 1.1.30 (`apt-get check` clean). Other A7 iPad models (`iPad4,1`, `iPad4,4`, `iPad4,7`, cellular variants) are build-verified only; rebuild images with `DEVICE=iPad4,x ./build-rootfs.sh` before flashing. See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) and [docs/WORKLOG.md](docs/WORKLOG.md).
 > - **Installing erases the entire device.** Returning to stock iOS requires a full restore to the latest signed iOS 12.
 > - **Tethered boot only (untethered is not possible):** every power-off requires DFU mode, `checkm8` (`gaster`), and a Linux/macOS computer to boot.
 > - **No iOS 10 downgrade needed beforehand:** being on iOS 12 on the device is fine; iOS 10.2.1 (`14D27`) is only a build input on the host PC.
@@ -24,20 +24,36 @@ Apple never released iOS 6.1.4 for iPads, so the iPad port uses a native **iOS 6
 - **Cellular (Priority 2, deferred baseband):** `iPad4,5` (`J86AP`, iPad mini 2 Cellular) also has its SSH ramdisk and Wi-Fi-first rootfs built & verified; `iPad4,2` (`J72AP`), `iPad4,3` (`J73AP`), `iPad4,6` (`J87AP`), `iPad4,8` (`J86mAP`), `iPad4,9` (`J87mAP`) have boot chains and kernels built cleanly
 - **Upstream reference (preserved):** `iPhone6,1` (`N51AP`, iPhone 5s GSM)
 
+## Quick Start (Desktop UI)
+
+Launch the native GTK 4 + libadwaita desktop app (no extra pip packages needed on Linux desktops with `python3-gobject` + `libadwaita`):
+
+```sh
+./sundance-xl
+```
+
+It auto-detects connected Apple USB/DFU devices, lets you pick any A7 iPad (`iPad4,1`–`iPad4,9`) or `iPhone6,1`, provides a **one-click "Boot iOS 6 (Tethered)" button** for already-installed devices (with guided DFU countdown and masked `sudo` prompt), bundles **Cydia 1.1.30 automatically** during builds, and wraps first-time install with explicit erase confirmations.
+
 ## Quick Start (CLI for iPad)
 
-Linux x86_64 with ~30+ GB free disk space, Python venv, Theos (`iPhoneOS16.5.sdk`), and Legacy iOS Kit tools are required. `gui/ios6gui.py` still targets the upstream `iPhone6,1` paths; use `DEVICE=<model>` with the CLI scripts for iPads:
+Linux x86_64 with ~30+ GB free disk space, Python venv, Theos (`iPhoneOS16.5.sdk`), and Legacy iOS Kit tools are required:
 
 ```sh
 DEVICE=iPad4,1 ./prepare.sh
 DEVICE=iPad4,1 ./build-iboot.sh
 DEVICE=iPad4,1 ./build-kernel.sh
-DEVICE=iPad4,1 ./build-rootfs.sh
+DEVICE=iPad4,1 ./build-rootfs.sh   # bundles Cydia JB unless NO_JB=1
 DEVICE=iPad4,1 ./tools/sshrd.sh
 venv/bin/python tools/test_a7_port.py
 ```
 
-For full build, SSH ramdisk, install, tethered boot, and recovery steps, see [device/ipad/README.md](device/ipad/README.md).
+For an already-installed device, tethered-boot from DFU with:
+
+```sh
+DEVICE=iPad4,5 ./ios6 boot
+```
+
+For full build, SSH ramdisk, install, tethered boot, and recovery steps, see [device/ipad/README.md](device/ipad/README.md). To resume development or real-hardware bring-up (including with another AI), start at [docs/WORKLOG.md](docs/WORKLOG.md).
 
 ## Linux USB / `gaster` Troubleshooting
 

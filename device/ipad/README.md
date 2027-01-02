@@ -24,9 +24,17 @@ Every BT HCD mapping, `.mtprops`, and audio tuning directory above was verified 
 - `patch_dsc_613.py` — Signature-based, idempotent patcher for real iPad iOS 6.1.3 (`10B329`) `dyld_shared_cache_armv7s` (preserves 4K pages; applies only the non-16K Skeuse kernel-ABI, IOKit, SecTask, sandbox, IOSurface, IOMFB, security, and board-ID patches). Refuses non-iPad models.
 - `port_rootfs_ipad.py` — Stages an iPad-native iOS 6.1.3 rootfs using `device/profiles.py` (iPad capabilities, board IDs, POSIX shell/coreutils & OpenSSH runtime, `BCM4324B5` Wi-Fi & pinned-SHA-256 BlueTool HCD firmware, multitouch `.mtprops` with `DisablePowerForUILock`, M7 Oscar, audio tunings, GPU, video including `H264H4`/`MP4VH4`, `OV5690` camera setfiles, Safari `skeuse_webd2`/`skeuse_tlsd` + `MobileSafari` `LSEnvironment`, OTA block, `backboardd` touch fix, Wi-Fi-only capability/daemon stripping).
 
-## CLI Build & Boot Workflow
+- `build_jb_bootstrap.py` + `jb_packages.json` — Linux-native Cydia 1.1.30 + `apt7` + `dpkg` + `rtadvd` bootstrap (37 MD5-pinned Telesphoreo packages, auto-run by `build-rootfs.sh` unless `NO_JB=1`).
 
-Set `DEVICE` to the target model (`iPad4,1`, `iPad4,4`, or `iPad4,7`; all 9 boot chains also build). Note: `gui/ios6gui.py` still targets upstream `iPhone6,1` paths (`boot/`, `work/rootfs/image/`); use the CLI scripts below for iPads.
+## Desktop UI & CLI Build / Boot Workflow
+
+For the guided desktop UI (with one-click tethered boot, DFU countdown, Cydia toggle, IPA installer, and SSH terminal launcher), run:
+
+```sh
+./sundance-xl
+```
+
+Or use the CLI by setting `DEVICE` to the target model (`iPad4,1`, `iPad4,4`, `iPad4,5`, `iPad4,7`, etc.):
 
 ```sh
 # 1. Fetch/extract firmware, keys, DeviceTree, and port the A7 kernel delta

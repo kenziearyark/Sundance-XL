@@ -181,3 +181,66 @@ Verified via `api.ipsw.me/v4/device/<id>`, Apple `14D27` `BuildManifest.plist`, 
    - Cellular baseband / CommCenter bring-up (`iPad4,2`/`4,3`/`4,5`/`4,6`/`4,8`/`4,9`).
    - Touch ID / Mesa + signed SEP (`iPad4,7`/`4,8`/`4,9`).
    - `gui/ios6gui.py` device selector (currently hardcoded to `iPhone6,1` paths).
+
+## 2027-01-02 — Live `iPad4,5` Landscape GPU Fix & Auto-Jailbreak (Cydia 1.1.30)
+
+- **Landscape GPU split-screen root cause & fix (`CA_DISABLED_EXTENSIONS=GL_APPLE_tile_order_rot`):**
+  - Captured live `fb_land4.png` (`1536×2048` raw IOSurface) showing the active `2048×1536` landscape Home Screen drawn 180° rotated inside `y=0..1535` (status bar `17:24` centered at `x=1024`, `100%` at `x=8..120`, `Safari` clipped off) while `y=1536..2047` remained frozen on the old dock.
+  - Disassembled iOS 6.1.3 `QuartzCore` (`0x32df0f2e`, `0x32d4e0fa`, `0x32d622be`, `0x32d625a0`): `QuartzCore` enables `GL_APPLE_tile_order_rot` (`0x8A79` → `0x8A7D`) specifically when rotation is `90°`/`270°` and dimensions are multiples of 32 (`1536`, `2048`).
+  - Added `CA_DISABLED_EXTENSIONS=GL_APPLE_tile_order_rot` (alongside `CA_NO_ACCEL=0`, `CA_ENABLE_OGL=1`, `CA_ENABLE_TILING=0`, `CA_DISABLE_DETACHED=1`) to `com.apple.backboardd.plist` live on `iPad4,5` and saved it into `device/ipad/port_rootfs_ipad.py`.
+  - Confirmed live via `work/flash/fb_fixed.png` (full `2048×1536` landscape, 5 columns × 4 dock icons, crisp, zero split, zero lag) and user confirmation.
+- **Linux-native automatic jailbreak (`device/ipad/build_jb_bootstrap.py` + `jb_packages.json`):**
+  - Pinned 37 MD5-verified Telesphoreo `ios/793.00` packages + `cydia` `1.1.30` (`ios/847.21`) + `rtadvd` `307.0.1-2` (required by `network-cmds` on iOS `< 9.0`).
+  - Adapted Skeuse's `build_jb_bootstrap.py` to Linux using Theos `lipo` + `ldid` (thinning `Cydia`, `cydo`, and `cydia postinst` from `armv6+arm64` to `armv6`, verified identical entitlements on `Cydia`), skipping existing `stage_$BOARD` overlaps (73 files kept, protecting working OpenSSH/bash/tar/coreutils/PAM), patching `firmware.sh` (`uname -p == unknown` → `arm`), creating `/var/lib/dpkg/lock`, writing Saurik + BigBoss sources, and adding `com.sundance.substrate.plist` to load `/Library/LaunchDaemons`.
+  - Wired into `build-rootfs.sh` automatically for all A7 iPad builds (opt out via `NO_JB=1`).
+- **Live install & verification on `iPad4,5` (`10B329`):**
+  - Verified `conflicts=0` before extracting `work/jb/out_j86/{root,data}.tar` (`24 MB` + `270 KB`; `436M` free on `/`, `26G` free on `/private/var`).
+  - Verified setuid bits: `cydo` `6755`, `su` `4555`.
+  - `/usr/libexec/cydia/firmware.sh` succeeded (`107` total packages incl. `firmware`, `gsc.ipad`, `cy+*`; `/User -> /var/mobile` symlink created).
+  - `su -s /bin/sh -c /usr/bin/uicache mobile` succeeded; `com.sundance.substrate` loaded (`exit 0`).
+  - `/usr/bin/apt-get update` fetched Saurik + BigBoss cleanly (`1586 kB` in 3 s).
+  - Caught missing `rtadvd` via `apt-get check`, added it to `jb_packages.json`, tested live `apt-get -y install rtadvd`, verified `apt-get check` exited `0`, and resprung SpringBoard.
+- **Image rebuild & checks:**
+  - Rebuilt `work/rootfs/image_j86/{root.tar,data.tar,manifest.txt}` (`root.tar` 50864 entries, `data.tar` 142 entries, 37 dpkg packages incl. `rtadvd` + `lib/dpkg/lock`, `GL_APPLE_tile_order_rot` disabled in `com.apple.backboardd.plist`).
+  - Note: `work/rootfs/stage_j86` predates the later `port_rootfs_ipad.py` and `build_gpu.py` updates (`OpenGLES.framework/OpenGLES`, `GLEngin1.bundle` symlink, `cc_fips_test` disable, `stdMuxPTPEthValIDA`, `AdditionalLanguages.plist`). The live `iPad4,5` already has all of them; run a full `DEVICE=iPad4,x ./build-rootfs.sh` before any future reflash of `j86`, `j71`, `j85`, or `j85m`.
+  - Verified `bash -n build-rootfs.sh`, `py_compile device/ipad/build_jb_bootstrap.py`, `tools/test_a7_port.py` [1/6]–[4/6] + [6/6], and `image_j86` JB/status/lock/backboardd assertions.
+
+## 2027-01-02 — Native GTK 4 + libadwaita UI (`./sundance-xl`) & One-Click Tethered Boot
+
+- Added [gui/sundance_xl_gui.py](gui/sundance_xl_gui.py) and [sundance-xl](sundance-xl) launcher using preinstalled GTK 4.24 + `libadwaita 1` (zero pip downloads; keeps upstream `gui/ios6gui.py` untouched for `USE_QT=1`).
+- Updated [ios6](ios6):
+  - `gui()` now launches `gui/sundance_xl_gui.py` automatically when GTK4 + Adw are available.
+  - Added `boot_ready()` (requires only `boot/<board>/` files, not `rootfs` `manifest.txt`), `usb_dfu_present()` (`sysfs` `05ac:1227`), and `run_root()` (uses `sudo env KIT=... THEOS=... DEVICE=... NO_JB=...` only when non-root `irecovery -q` cannot access the device).
+  - `dfu()` now polls `sysfs` `05ac:1227` during the countdown and skips straight ahead when already in DFU.
+- UI features: live USB/DFU status bar, all 10 device profiles (`iPad4,1`–`iPad4,9`, `iPhone6,1`), prominent one-click **Boot iOS 6 (Tethered)** button, **Auto-install Cydia** switch (`NO_JB=0/1`), guided DFU countdown page, masked `sudo` prompt (never saved/logged), double erase confirmations, expandable log with copy button, IPA installer picker, and USB SSH terminal launcher.
+- Verified: `bash -n ios6 sundance-xl`, `py_compile gui/sundance_xl_gui.py`, live Wayland window launch with zero GTK warnings (escaped Pango `&amp;` and `use_markup=False` on dynamic status rows), and live `PtyJob` run of `./ios6 check` (18 rows, `Everything is here.`, exit `0`). Detected live `05ac:1227` DFU device and `iPad4,5` `boot_ready=True` / `install_ready=True`.
+- Follow-up UX polish: added live contextual action banner in `gui/sundance_xl_gui.py` (with 200 ms USB polling during `gaster` replug) to surface `Unplug and replug` with live `Connected` → `Disconnected` → `Reconnected (1/2, 2/2)` feedback, `fingerprint reader` prompts, `Stage: RESET/SETUP/SPRAY/PATCH` subtitles, 10 s DFU stall tips, `waiting for SSH` replug guidance, and clearer terminal wording in `boot-ios6.sh`/`boot-ssh.sh`.
+
+## 2027-01-02 — Live Diagnostics: Safari `.mobileconfig`, Veteris Hidden Icon Fix, iCloud Status
+
+- **Veteris (and Cydia) hidden from Home Screen — FIXED live & in build:**
+  - `Veteris.app` (`4.2.3`, valid thin `armv7`) was present, registered under `System` in `com.apple.mobile.installation.plist`, and launched via `uiopen veteris://`, yet absent from `IconState.plist` and `com.apple.IconsCache`.
+  - Root cause: `J86AP.plist` sets `hide-non-default-apps=True`, and `com.apple.springboard.plist` lacked `SBShowNonDefaultSystemApps=True`, so SpringBoard hid non-default `/Applications/*.app` bundles whenever `IconState.plist` rebuilt (also hid `Cydia` after rebuilding `com.apple.mobile.installation.plist`).
+  - Fixed live on `iPad4,5` (`SBShowNonDefaultSystemApps=True` + respring): `IconState.plist` and `IconsCache` now contain `com.saurik.Cydia`, `com.victorlobe.veteris`, and `com.apple.weather` (note: `Weather.app` is also visible under this flag unless removed separately). Persisted default in `device/ipad/build_jb_bootstrap.py`.
+- **Safari → Settings (`tlsroot.litten.ca`) — Port limitation identified:**
+  - `/private/var/mobile/Library/Logs/skeuse_webd2.log` confirmed `skeuse_webd2` downloaded `https://tlsroot.litten.ca/beeg.mobileconfig` (`200 OK`, `80890` B) and failed with `WebKitErrorDomain code=102 desc=Frame load interrupted` because `skeuse_webd2` has no `.mobileconfig` download-to-`Settings`/`profiled` handoff.
+  - Note: our port already ships `third_party/Skeuse/deploy/rootcas/TrustStore.sqlite3` with 5 modern root CAs (`DigiCert Global Root G2/G3`, `Apple Root CA - G2/G3`, `ISRG Root X1`). `beeg.mobileconfig` carries 31 additional roots (and currently serves unquoted XML attributes after CMS unwrapping: `<?xml version=1.0 ...?>`).
+- **iCloud — Upstream limitation:**
+  - Upstream Skeuse lists `iCloud/iMessage` as `in progress`. Blockers: no `skeuse_gsad` 2FA/GSA bridge (`libSkeuSE2FA.c` is draft), `com.apple.ubd` is parked in `System/Library/LaunchDaemons.a5s-off/`, and `skeuse_sbfix.c` only rewrites `iPhone8,4` `clientInfo`.
+
+## 2027-01-02 — Veteris Launch Hang (`0x8badf00d`) Root Cause & Permanent DSC Fix
+
+- **Symptom:** Veteris `4.2.3` opened to a black screen for ~20–30 s and was killed by SpringBoard/backboardd with `0x8badf00d` (`failed to launch in time`).
+- **Root cause:**
+  - In [device/ipad/patch_dsc_613.py](device/ipad/patch_dsc_613.py), `libmacho _NXGetLocalArchInfo` (`0x94408b8`) still carried Skeuse's iOS 6.1.4 (`iPhone5,1`) PC-relative delta `0x01b78ab8` (`48f6b820c0f2b71078447047`), which pointed to `0x3afb937c` (28 bytes of zeroes) on iPad 6.1.3 (`10B329`) instead of `libmacho.__DATA` (`0x3afe8000..0x3afe9000`).
+  - On `iPad4,5`, `NXGetLocalArchInfo()` therefore returned `{ name: NULL, cputype: 0, cpusubtype: 0 }`.
+  - Veteris's KSCrash `+[KSSystemInfo currentCPUArch]` -> `_ksmach_currentCPUArch()` passed that `NULL` into `[NSString stringWithUTF8String:]` on the `installCrashHandler` dispatch queue, throwing `NSInvalidArgumentException`. KSCrash's uncaught exception handler (`_kscrashsentry_nsExceptionHandler` -> `_kscrw_i_addStringElement` -> `strlen`) hung the process with other threads frozen until `0x8badf00d` fired.
+- **Fix:**
+  - Disassembled iPad 6.1.3 `dyld_shared_cache_armv7s`: actual `NXArchInfo(armv7s)` (`{ "armv7s", 12, 11, 1, "arm v7s" }`) is at `0x3afe837c` (delta `0x01ba7ab8`, `+0x2f000` vs 6.1.4).
+  - Updated `device/ipad/patch_dsc_613.py` line 58 to `47f6b820c0f2ba1078447047` (`movw r0, #0x7ab8; movt r0, #0x01ba; add r0, pc; bx lr`). Audited all 9 caves and remaining `movw`/`movt` sites in `patch_dsc_613.py` — `_NXGetLocalArchInfo` was the only data-address `movw`/`movt` site.
+  - Patched all four host staged caches (`work/rootfs/stage_{j71,j85,j85m,j86}/System/Library/Caches/com.apple.dyld/dyld_shared_cache_armv7s`) and verified `patch_dsc_613.py --check` reports `would apply 0, already 79` on all four.
+  - Atomically replaced `/System/Library/Caches/com.apple.dyld/dyld_shared_cache_armv7s` on live `iPad4,5` (`before: 48f6b820c0f2b71078447047` -> `after: 47f6b820c0f2ba1078447047`, size `247133147`).
+- **Live verification on `iPad4,5`:**
+  - Verified with temporary `/Library/MobileSubstrate/DynamicLibraries/VetArchTest.dylib` (in-memory `vm_protect` patch of the exact same 12 bytes, since `CydiaSubstrate`'s `MSHookFunction` is a no-op here): `NXGetLocalArchInfo()` returned `name=armv7s ct=12 cst=11 desc="arm v7s"`.
+  - Veteris launched cleanly, survived past the 20–30 s watchdog (cleared `skeuse_tweaks_loading.Veteris`), and rendered its full `Queue` UI (`Doodle Jump HD` downloading) in a live IOSurface capture (`fb_dump 4`).
+  - Note: `VetArchTest.{dylib,plist}` is left on `iPad4,5` only to cover the current boot session until the next tethered reboot activates the patched DSC on disk; remove it after rebooting (and remember `veteris_crash_reporting_enabled` is still `False` in `com.victorlobe.veteris.plist` from earlier testing — safe to re-enable once confirmed). All `work/rootfs/image_*` archives still need a full `DEVICE=iPad4,x ./build-rootfs.sh` rebuild before any future reflash.
