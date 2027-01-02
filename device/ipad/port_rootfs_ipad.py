@@ -608,8 +608,19 @@ def main() -> None:
         "com.apple.lskdrl",
     ):
         park_daemon(d)
+    # CommCenterLite (CommCenterClassic -L) is modem-less and required even without cellular:
+    # without com.apple.commcenter(.xpc), apps using CoreTelephony (e.g. YouTube, games) crash at
+    # CoreTelephony + 0x2f912. Drop LimitLoadToHardware so cellular models running Wi-Fi-first load it.
+    ccl_rel = f"{LD}/com.apple.CommCenterLite.plist"
+    if os.path.isfile(S(ccl_rel)):
+        ccl = plistlib.load(open(S(ccl_rel), "rb"))
+        if "LimitLoadToHardware" in ccl:
+            ccl.pop("LimitLoadToHardware", None)
+            with open(S(ccl_rel), "wb") as f:
+                plistlib.dump(ccl, f, fmt=plistlib.FMT_XML)
+            print("  enabled: com.apple.CommCenterLite.plist for all A7 iPad models")
     if wifi_only_mode:
-        for d in ("com.apple.CommCenter", "com.apple.CommCenterClassic", "com.apple.CommCenterLite", "com.apple.CommCenterRootHelper", "com.apple.CommCenterMobileHelper"):
+        for d in ("com.apple.CommCenter", "com.apple.CommCenterClassic", "com.apple.CommCenterRootHelper", "com.apple.CommCenterMobileHelper"):
             park_daemon(d)
     for mdir in (
         "private/var/mobile/Library/FairPlay",
