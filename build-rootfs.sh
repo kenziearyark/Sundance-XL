@@ -35,6 +35,9 @@ PY
       --ios10 "$IOS10_DIR" --stage "$W/stage_$BOARD" --owners "$W/owners_$BOARD.json" --device-dir "$DDIR"
   $PY $T/build_flash_image.py --no-jb --staging "$P/$W/stage_$BOARD" --owners "$P/$W/owners_$BOARD.json" \
       --stock-mount "$P/$W/ios6_ipad" --stock-owners "$P/$W/ios6_ipad_owners.json" --out "$P/$W/image_$BOARD"
+  if [ "${NO_JB:-0}" != "1" ]; then
+    $PY device/ipad/build_jb_bootstrap.py --stage "$P/$W/stage_$BOARD" --out "$P/work/jb/out_$BOARD" --merge-image "$P/$W/image_$BOARD"
+  fi
   echo "iPad rootfs image ready at $W/image_$BOARD for $DEV ($BOARD)"
   exit 0
 fi

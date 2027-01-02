@@ -1,0 +1,264 @@
+{
+  "base_url": "http://apt.saurik.com/",
+  "packages": [
+    {
+      "package": "apt7-key",
+      "version": "0.7.25.3-3",
+      "filename": "debs/apt7-key_0.7.25.3-3_iphoneos-arm.deb",
+      "md5": "4655f87a3fb9a257c446b3fe85654a05",
+      "size": 2962
+    },
+    {
+      "package": "apt7-lib",
+      "version": "0.7.25.3-16",
+      "filename": "debs/apt7-lib_0.7.25.3-16_iphoneos-arm.deb",
+      "md5": "baf52572e47b8906dc5bd48896206f7d",
+      "size": 501632
+    },
+    {
+      "package": "apt7",
+      "version": "0.7.25.3-9",
+      "filename": "debs/apt7_0.7.25.3-9_iphoneos-arm.deb",
+      "md5": "fd4e21263623720e819563dfb0fe23f2",
+      "size": 268210
+    },
+    {
+      "package": "base",
+      "version": "1-4",
+      "filename": "debs/base_1-4_iphoneos-arm.deb",
+      "md5": "bb9b4e53432afbae37b81af6ca54e9e1",
+      "size": 1800
+    },
+    {
+      "package": "bash",
+      "version": "4.0.44-16",
+      "filename": "debs/bash_4.0.44-16_iphoneos-arm.deb",
+      "md5": "009fb9ace1a1ea5810f8311e643549b1",
+      "size": 314702
+    },
+    {
+      "package": "berkeleydb",
+      "version": "4.6.21-5",
+      "filename": "debs/berkeleydb_4.6.21-5_iphoneos-arm.deb",
+      "md5": "d5538a770babf6adeb6f637c640fbcee",
+      "size": 483432
+    },
+    {
+      "package": "bzip2",
+      "version": "1.0.5-8",
+      "filename": "debs/bzip2_1.0.5-8_iphoneos-arm.deb",
+      "md5": "e16193eb82c52682fb9e8b5d51f4c8af",
+      "size": 23772
+    },
+    {
+      "package": "coreutils-bin",
+      "version": "8.12-9",
+      "filename": "debs/coreutils-bin_8.12-9_iphoneos-arm.deb",
+      "md5": "f8cdea2ea0db751db8badc8f2b205661",
+      "size": 736480
+    },
+    {
+      "package": "coreutils",
+      "version": "8.12-13",
+      "filename": "debs/coreutils_8.12-13_iphoneos-arm.deb",
+      "md5": "1e3acb73a0398435178d7cbeee0bd361",
+      "size": 633090
+    },
+    {
+      "package": "cydia-lproj",
+      "version": "1.1.12",
+      "filename": "debs/cydia-lproj_1.1.12_iphoneos-arm.deb",
+      "md5": "50df4fbd8f163f553a5ba6e4e8fcad15",
+      "size": 66876
+    },
+    {
+      "package": "cydia",
+      "version": "1.1.30",
+      "filename": "debs/cydia_1.1.30_iphoneos-arm.deb",
+      "md5": "bb0cdc40d3abac5b874972ad8a8b70a1",
+      "size": 1292624
+    },
+    {
+      "package": "darwintools",
+      "version": "1-5",
+      "filename": "debs/darwintools_1-5_iphoneos-arm.deb",
+      "md5": "844f9b1965c794941040c59862a2d283",
+      "size": 5674
+    },
+    {
+      "package": "debianutils",
+      "version": "3.3.3ubuntu1-1p",
+      "filename": "debs/debianutils_3.3.3ubuntu1-1p_iphoneos-arm.deb",
+      "md5": "0f293f3fc3c921f0f292878f82f2a616",
+      "size": 6164
+    },
+    {
+      "package": "diffutils",
+      "version": "2.8.1-6",
+      "filename": "debs/diffutils_2.8.1-6_iphoneos-arm.deb",
+      "md5": "9a67b621707a5113bd2e3e3a44452f9a",
+      "size": 92388
+    },
+    {
+      "package": "diskdev-cmds",
+      "version": "421.7-4",
+      "filename": "debs/diskdev-cmds_421.7-4_iphoneos-arm.deb",
+      "md5": "2211d78fb6bede91ba9004aad776eacf",
+      "size": 114822
+    },
+    {
+      "package": "dpkg",
+      "version": "1.18.10-12",
+      "filename": "debs/dpkg_1.18.10-12_iphoneos-arm.deb",
+      "md5": "0f28fd6e79ae7e12636589f9163c71ea",
+      "size": 422468
+    },
+    {
+      "package": "file-cmds",
+      "version": "220.7-3",
+      "filename": "debs/file-cmds_220.7-3_iphoneos-arm.deb",
+      "md5": "be33a80c9418b5ffc318bd0219b896c1",
+      "size": 57908
+    },
+    {
+      "package": "findutils",
+      "version": "4.2.33-7",
+      "filename": "debs/findutils_4.2.33-7_iphoneos-arm.deb",
+      "md5": "9af4e32f7b0c9f52565c64c96fe50ab6",
+      "size": 157872
+    },
+    {
+      "package": "firmware-sbin",
+      "version": "0-1",
+      "filename": "debs/firmware-sbin_0-1_iphoneos-arm.deb",
+      "md5": "d8c93d8cbf1922225540eab132f11a8e",
+      "size": 1106
+    },
+    {
+      "package": "gnupg",
+      "version": "1.4.8-4",
+      "filename": "debs/gnupg_1.4.8-4_iphoneos-arm.deb",
+      "md5": "94a206b01ef0a72da5bd33b0f749e257",
+      "size": 470686
+    },
+    {
+      "package": "grep",
+      "version": "2.5.4-3",
+      "filename": "debs/grep_2.5.4-3_iphoneos-arm.deb",
+      "md5": "86ddda55ae578835d06cc4cab576374a",
+      "size": 84338
+    },
+    {
+      "package": "gzip",
+      "version": "1.6-7",
+      "filename": "debs/gzip_1.6-7_iphoneos-arm.deb",
+      "md5": "05a8bde64a2151907076477cb2fde771",
+      "size": 97818
+    },
+    {
+      "package": "lzma",
+      "version": "4.32.7-5",
+      "filename": "debs/lzma_4.32.7-5_iphoneos-arm.deb",
+      "md5": "380df3199561ffb73466c6bf25bccbfa",
+      "size": 94200
+    },
+    {
+      "package": "ncurses",
+      "version": "5.7-15",
+      "filename": "debs/ncurses_5.7-15_iphoneos-arm.deb",
+      "md5": "471aac7cdc242fc69430af8eabc2297a",
+      "size": 335922
+    },
+    {
+      "package": "network-cmds",
+      "version": "307.0.1-7",
+      "filename": "debs/network-cmds_307.0.1-7_iphoneos-arm.deb",
+      "md5": "47913f5bb56b4bb81093e31a4546be4f",
+      "size": 174224
+    },
+    {
+      "package": "org.thebigboss.repo.icons",
+      "version": "1.0",
+      "filename": "debs/org.thebigboss.repo.icons_1.0.deb",
+      "md5": "f286c0da9cf71d206bea9aa6bf225701",
+      "size": 11488
+    },
+    {
+      "package": "pam-modules",
+      "version": "36.1-5",
+      "filename": "debs/pam-modules_36.1-5_iphoneos-arm.deb",
+      "md5": "58453c78d45de8665a09b822702d37fb",
+      "size": 5518
+    },
+    {
+      "package": "pam",
+      "version": "32.1-4",
+      "filename": "debs/pam_32.1-4_iphoneos-arm.deb",
+      "md5": "2aab8b6332779070a44c1120ed76f556",
+      "size": 54922
+    },
+    {
+      "package": "pcre",
+      "version": "8.30-6",
+      "filename": "debs/pcre_8.30-6_iphoneos-arm.deb",
+      "md5": "ac505bb59b0ce2c725bb67b879003de0",
+      "size": 175766
+    },
+    {
+      "package": "profile.d",
+      "version": "0-2",
+      "filename": "debs/profile.d_0-2_iphoneos-arm.deb",
+      "md5": "73047476215218635dcdb15ea5a181aa",
+      "size": 928
+    },
+    {
+      "package": "readline",
+      "version": "6.0-8",
+      "filename": "debs/readline_6.0-8_iphoneos-arm.deb",
+      "md5": "79cbd07980009a18530dc3f177370333",
+      "size": 103884
+    },
+    {
+      "package": "rtadvd",
+      "version": "307.0.1-2",
+      "filename": "debs/rtadvd_307.0.1-2_iphoneos-arm.deb",
+      "md5": "d815559d39a75c4b6f22537b683a17e0",
+      "size": 21634
+    },
+    {
+      "package": "sed",
+      "version": "4.1.5-8",
+      "filename": "debs/sed_4.1.5-8_iphoneos-arm.deb",
+      "md5": "045d5925004e991c14d9f90c7d61a5fa",
+      "size": 73272
+    },
+    {
+      "package": "shell-cmds",
+      "version": "118-7",
+      "filename": "debs/shell-cmds_118-7_iphoneos-arm.deb",
+      "md5": "87ddf6ba43dce39fc1521852a7fb02fb",
+      "size": 10900
+    },
+    {
+      "package": "system-cmds",
+      "version": "433.8-14",
+      "filename": "debs/system-cmds_433.8-14_iphoneos-arm.deb",
+      "md5": "873e4ffeba43ef805899b6749e743fa0",
+      "size": 84630
+    },
+    {
+      "package": "tar",
+      "version": "1.29-10",
+      "filename": "debs/tar_1.29-10_iphoneos-arm.deb",
+      "md5": "42e261f886ed81efd6a57657e1dbec34",
+      "size": 270662
+    },
+    {
+      "package": "uikittools",
+      "version": "1.1.10",
+      "filename": "debs/uikittools_1.1.10_iphoneos-arm.deb",
+      "md5": "3594a8626c7b95eec389b0491d9e0be7",
+      "size": 23654
+    }
+  ]
+}
