@@ -55,7 +55,7 @@ SITES = [
 
     # ---- libsystem_kernel / libmacho / libxpc ABI bridges ----
     (0x94fe6f8, "030083e8", "0000a0e1", "___gettimeofday nop legacy stm r3,{r0,r1}"),
-    (0x94408b8, "b0b502af8db00c20009003f0", "48f6b820c0f2b71078447047", "libmacho _NXGetLocalArchInfo -> armv7s"),
+    (0x94408b8, "b0b502af8db00c20009003f0", "47f6b820c0f2ba1078447047", "libmacho _NXGetLocalArchInfo -> armv7s (0x3afe837c)"),
     (0x953f230, "032b", "9b42", "libxpc unpack accept iOS 10 wire version 5"),
     (0x954abea, "08bf", "00bf", "libxpc suppress proc_importance EOVERFLOW log spam"),
 
@@ -119,7 +119,7 @@ SITES = [
     (0x3e76ac0, "34", "36", "Celestial H4ISPCaptureDeviceCreate -> H6ISPCaptureDeviceCreate"),
     (0x3ddc92e, "59d0", "52d0", "Celestial FigAspenCreateJPEGFromCVPixelBuffer SW JPEG fallback"),
 
-    # ---- Un-shadow OpenGLES -> OpenGL6S so disk A7 AGXGLDriver loads ----
+    # ---- Un-shadow OpenGLES -> OpenGL6S so disk iOS 10 OpenGLES/GLEngin1 + A7 AGXGLDriver load ----
     (0x25d8719, "45", "36", "DSC un-shadow OpenGLES.framework -> OpenGL6S.framework"),
     (0x25d872c, "45", "36", "DSC un-shadow OpenGLES -> OpenGL6S"),
 

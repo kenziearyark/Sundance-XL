@@ -469,18 +469,26 @@ def main() -> None:
             copy_tree_from_dir(src_t)
         else:
             warn.append(f"missing built artifact dir: {src_t}")
+    # OpenGLES (iOS 10) loads GLEngin1.bundle relative to its own framework dir
+    link("System/Library/Frameworks/OpenGLES.framework/GLEngin1.bundle", "/System/Library/Frameworks/OpenGLE1.framework/GLEngin1.bundle")
     # AGXCompilerCore (arm64 shader compiler framework needed by a5s_glcd!)
     agxc = "System/Library/PrivateFrameworks/AGXCompilerCore.framework"
     copy_tree_from_dir(T(agxc), agxc)
     put(f"{LD}/com.a5s.glcd.plist", open(os.path.join(ROOT, "device/com.a5s.glcd.plist"), "rb").read())
     put(f"{LD}/com.a5s.clock.plist", open(os.path.join(ROOT, "device/com.a5s.clock.plist"), "rb").read())
     put("usr/libexec/a5s_clock", open(os.path.join(devdir, "a5s_clock"), "rb").read(), 0o755)
-    # backboardd: native A7 GPU + CA_DISABLE_DETACHED=1 + libA5sTouch at launch
+    # backboardd: native A7 GPU + libA5sTouch at launch.
+    # Disable GL_APPLE_tile_order_rot because iOS 6.1.3 QuartzCore enables it (0x8A79 -> 0x8A7D)
+    # on 90°/270° landscape rotations when width/height are multiples of 32 (1536x2048), causing
+    # a 180° clipped frame and frozen rows 1536..2047 with iOS 10 GLEngin1/AGXGLDriver.
     bb_rel = f"{LD}/com.apple.backboardd.plist"
     bb = plistlib.load(open(S(bb_rel), "rb"))
-    bb.setdefault("EnvironmentVariables", {}).update(
-        CA_NO_ACCEL="0", CA_ENABLE_OGL="1", CA_ENABLE_TILING="0",
-        CA_DISABLE_DETACHED="1", DYLD_INSERT_LIBRARIES="/usr/lib/libA5sTouch.dylib",
+    bb_env = bb.setdefault("EnvironmentVariables", {})
+    bb_env.update(
+        CA_NO_ACCEL="0", CA_ENABLE_OGL="1",
+        CA_ENABLE_TILING="0", CA_DISABLE_DETACHED="1",
+        CA_DISABLED_EXTENSIONS="GL_APPLE_tile_order_rot",
+        DYLD_INSERT_LIBRARIES="/usr/lib/libA5sTouch.dylib",
     )
     put(bb_rel, plistlib.dumps(bb, fmt=plistlib.FMT_BINARY))
 
@@ -564,14 +572,46 @@ def main() -> None:
     os.makedirs(S("private/var/mobile/Library/Caches/skeuse_webd2"), exist_ok=True)
     own["private/var/mobile/Library/Caches/skeuse_webd2"] = [501, 501, 0o755, stat.S_IFDIR]
 
-    # 12. Disable OTA updates & cellular daemons (for Wi-Fi iPads), ensure FairPlay dirs
-    print("[12/12] Finalizing launchd configuration ...")
-    for d in ("com.apple.softwareupdateservicesd", "com.apple.mobile.softwareupdated", "com.apple.OTATaskingAgent", "com.apple.ubd"):
+    # 12. Disable cc_fips_test (10.2.1 corecrypto.kext already runs FIPS POST; iOS 6 launchd skips if missing),
+    #     add stdMuxPTPEthValIDA USB configuration (all A7 iPad DTs request it),
+    #     add AdditionalLanguages.plist & purplebuddy defaults,
+    #     park OTA/broken daemons & cellular daemons (for Wi-Fi-first mode), ensure FairPlay/Logs dirs
+    print("[12/12] Finalizing launchd and USB configuration ...")
+    addlang_rel = "System/Library/PrivateFrameworks/Preferences.framework/AdditionalLanguages.plist"
+    if os.path.isdir(S(os.path.dirname(addlang_rel))) and not os.path.exists(S(addlang_rel)):
+        put(addlang_rel, plistlib.dumps({"AdditionalLanguages": []}, fmt=plistlib.FMT_XML), 0o644)
+    usbc_rel = "System/Library/AppleUSBDevice/USBDeviceConfiguration.plist"
+    if os.path.isfile(S(usbc_rel)):
+        usbc = plistlib.load(open(S(usbc_rel), "rb"))
+        cfgs = usbc.setdefault("configurations", {})
+        if "standardMuxOnly" in cfgs and "stdMuxPTPEthValIDA" not in cfgs:
+            cfgs["stdMuxPTPEthValIDA"] = cfgs["standardMuxOnly"]
+            put(usbc_rel, plistlib.dumps(usbc, fmt=plistlib.FMT_XML))
+            print("  added USB configuration: stdMuxPTPEthValIDA")
+    fips_rel = "usr/libexec/cc_fips_test"
+    if os.path.lexists(S(fips_rel)):
+        fips_orig = fips_rel + ".orig"
+        if not os.path.lexists(S(fips_orig)):
+            os.rename(S(fips_rel), S(fips_orig))
+            own[fips_orig] = own.pop(fips_rel, [0, 0, 0o755, stat.S_IFREG])
+        else:
+            os.remove(S(fips_rel))
+            own.pop(fips_rel, None)
+        print("  disabled: usr/libexec/cc_fips_test -> .orig")
+    for d in (
+        "com.apple.softwareupdateservicesd",
+        "com.apple.mobile.softwareupdated",
+        "com.apple.OTATaskingAgent",
+        "com.apple.ubd",
+        "com.apple.itdbprep.server",
+        "com.apple.nfsconf",
+        "com.apple.lskdrl",
+    ):
         park_daemon(d)
     if wifi_only_mode:
         for d in ("com.apple.CommCenter", "com.apple.CommCenterClassic", "com.apple.CommCenterLite", "com.apple.CommCenterRootHelper", "com.apple.CommCenterMobileHelper"):
             park_daemon(d)
-    for mdir in ("private/var/mobile/Library/FairPlay", "private/var/mobile/Media/iTunes_Control/iTunes"):
+    for mdir in ("private/var/mobile/Library/FairPlay", "private/var/mobile/Library/Logs", "private/var/mobile/Media/iTunes_Control/iTunes"):
         os.makedirs(S(mdir), exist_ok=True)
         own[mdir] = [501, 501, 0o755, stat.S_IFDIR]
     json.dump(own, open(a.owners, "w"))

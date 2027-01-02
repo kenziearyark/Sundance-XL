@@ -10,7 +10,20 @@ SHIM = b"/usr/lib/libA5sGPU.dylib"; ACC = b"/System/Library/PrivateFrameworks/AG
 MER = b"/System/Library/PrivateFrameworks/GPUSupport.framework/libGPUSupportMercury.dylib"; MER1 = MER.replace(b"Mercury", b"Mercur1")   # iOS 6 has its own Mercury
 L.COMPAT_PATH = R.COMPAT_PATH = SHIM; L.COMPAT_SYMS.add(b"__os_trace_with_buffer")
 R.PATH_REWRITES += [(MER, MER1), (ACC, SHIM.ljust(len(ACC), b"\0"))]
-T = [("/System/Library/Extensions/AGXGLDriver.bundle/AGXGLDriver",) * 2, (MER.decode(), MER1.decode())]
+T = [
+    ("/System/Library/Extensions/AGXGLDriver.bundle/AGXGLDriver",) * 2,
+    (MER.decode(), MER1.decode()),
+    ("/System/Library/PrivateFrameworks/IOAccelerator.framework/IOAccelerator",
+     "/System/Library/PrivateFrameworks/IOAccelerat10.framework/IOAccelerat10"),
+    ("/System/Library/Frameworks/OpenGLES.framework/OpenGLES",
+     "/System/Library/Frameworks/OpenGLE1.framework/OpenGLE1"),
+    ("/System/Library/Frameworks/OpenGLES.framework/GLEngine.bundle/GLEngine",
+     "/System/Library/Frameworks/OpenGLE1.framework/GLEngin1.bundle/GLEngin1"),
+    ("/System/Library/Frameworks/OpenGLES.framework/libGFXShared.dylib",
+     "/System/Library/Frameworks/OpenGLE1.framework/libGFXShar10.dylib"),
+    ("/System/Library/Frameworks/OpenGLES.framework/libGLProgrammability.dylib",
+     "/System/Library/Frameworks/OpenGLE1.framework/libGLProgrammabilit1.dylib"),
+]
 X.DSC10 = R.DSC10 = CACHE; X.GLES10_TARGETS = R.TARGETS = [(a, tmp + b) for a, b in T]; sys.argv = sys.argv[:1]
 
 def text_refs(path):
@@ -71,12 +84,25 @@ for _, p in X.GLES10_TARGETS:
 D = P + "/device"; U = tmp + "/usr/"; os.makedirs(U + "lib"); os.makedirs(U + "libexec")
 def run(*a): subprocess.run(a, check=True)
 run(BIN + "/clang", "-target", "armv7s-apple-ios6.0", "-isysroot", SDK, "-O2", "-fblocks", "-fno-stack-protector", "-Wall", "-Wno-incompatible-sysroot", "-c", D + "/a5s_gpu.c", "-o", "s.o")
+run(BIN + "/clang", "-target", "armv7s-apple-ios6.0", "-isysroot", SDK, "-O2", "-fno-stack-protector", "-Wall", "-Wno-incompatible-sysroot", "-c", D + "/a5s_gl_rowbytes.c", "-o", "rb.o")
+run(BIN + "/clang", "-target", "armv7s-apple-ios6.0", "-isysroot", SDK, "-O2", "-fno-stack-protector", "-Wall", "-Wno-incompatible-sysroot", "-c", D + "/a5s_ca_flush.c", "-o", "cf.o")
 C = os.environ.get("COMPAT_DYLIB", P + "/work/rootfs/stage/usr/lib/libSkeuSECompat.dylib")
-run(BIN + "/ld", "-arch", "armv7s", "-dylib", "-ios_version_min", "6.0", "-compatibility_version", "1.0", "-current_version", "1.0", "-install_name", SHIM.decode(), "-o", U + "lib/libA5sGPU.dylib", "s.o", "-syslibroot", SDK, "-lSystem", "-reexport_library", C)
+run(BIN + "/ld", "-arch", "armv7s", "-dylib", "-ios_version_min", "6.0", "-compatibility_version", "1.0", "-current_version", "1.0", "-install_name", SHIM.decode(), "-o", U + "lib/libA5sGPU.dylib", "s.o", "rb.o", "cf.o", "-syslibroot", SDK, "-lSystem", "-reexport_library", C)
 run(BIN + "/clang", "-target", "arm64-apple-ios10.0", "-isysroot", SDK, "-O2", "-Wall", "-Wno-incompatible-sysroot", "-c", D + "/a5s_glcd.c", "-o", "d.o")
 run(BIN + "/ld", "-arch", "arm64", "-ios_version_min", "10.0", "-bind_at_load", "-e", "_main", "-syslibroot", SDK, "-o", U + "libexec/a5s_glcd", "d.o", "-lSystem")
 b = bytearray(open(U + "libexec/a5s_glcd", "rb").read()); i = b.index(b"/usr/lib/dyld\0"); assert b[i+13:i+16] == b"\0" * 3; b[i:i+16] = b"/usr/lib/dyld64\0"; open(U + "libexec/a5s_glcd", "wb").write(b)
 run(BIN + "/ldid", "-S", U + "lib/libA5sGPU.dylib"); run(BIN + "/ldid", "-S", U + "libexec/a5s_glcd"); os.chmod(U + "libexec/a5s_glcd", 0o755)
 for f in ("Info.plist",): shutil.copy(IOS10 + "/System/Library/Extensions/AGXGLDriver.bundle/" + f, tmp + "/System/Library/Extensions/AGXGLDriver.bundle/")
+# Also emit OpenGLES.framework/OpenGLES with stock LC_ID_DYLIB (loaded when DSC OpenGLES -> OpenGL6S)
+og1 = tmp + "/System/Library/Frameworks/OpenGLE1.framework/OpenGLE1"
+og_dir = tmp + "/System/Library/Frameworks/OpenGLES.framework"
+os.makedirs(og_dir, exist_ok=True)
+og = bytearray(open(og1, "rb").read())
+id_old = b"/System/Library/Frameworks/OpenGLE1.framework/OpenGLE1"
+id_new = b"/System/Library/Frameworks/OpenGLES.framework/OpenGLES"
+assert og.count(id_old) >= 1
+og = og.replace(id_old, id_new, 1)
+open(og_dir + "/OpenGLES", "wb").write(og)
+subprocess.run([BIN + "/ldid", "-S", og_dir + "/OpenGLES"], check=True)
 for t in ("System", "usr"): shutil.copytree(tmp + "/" + t, OUT + "/" + t, dirs_exist_ok=True)
 print("built into", OUT)

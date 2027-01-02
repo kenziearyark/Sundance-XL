@@ -199,11 +199,26 @@ def test_staged_ipad_image():
                 "System/Library/LaunchDaemons/com.openssh.sshd.plist",
                 "Library/MobileSubstrate/DynamicLibraries/libA5sSafari.dylib",
                 "System/Library/LaunchDaemons.a5s-off/com.apple.softwareupdateservicesd.plist",
+                "Applications/Cydia.app/Cydia",
+                "usr/libexec/cydia/cydo",
+                "usr/libexec/cydia/firmware.sh",
+                "usr/bin/dpkg",
+                "usr/bin/apt-get",
+                "usr/bin/uicache",
+                "bin/su",
+                "private/etc/apt/sources.list.d/cydia.list",
+                "System/Library/LaunchDaemons/com.saurik.Cydia.Startup.plist",
+                "System/Library/LaunchDaemons/com.sundance.substrate.plist",
             ]
             for rel in must_have:
                 assert has(rel), f"{m} root.tar missing {rel}"
             assert not has("System/Library/HIDPlugins/CompassPlugIn.plugin/Info.plist"), "CompassPlugIn must be removed"
             assert not has("System/Library/LaunchDaemons/com.apple.CommCenter.plist"), "Wi-Fi-first iPad must park CommCenter"
+            # Verify backboardd GPU rotation fix (GL_APPLE_tile_order_rot disabled for iPad landscape)
+            bb_pl = plistlib.loads(tf.extractfile("./System/Library/LaunchDaemons/com.apple.backboardd.plist").read())
+            bb_env = bb_pl.get("EnvironmentVariables", {})
+            assert bb_env.get("CA_ENABLE_OGL") == "1" and bb_env.get("CA_NO_ACCEL") == "0"
+            assert "GL_APPLE_tile_order_rot" in bb_env.get("CA_DISABLED_EXTENSIONS", "")
             # Verify capabilities plist is iPad-native & Wi-Fi stripped
             cap = plistlib.loads(tf.extractfile(f"./System/Library/CoreServices/SpringBoard.app/{p.board_cap}.plist").read())["capabilities"]
             assert cap.get("ipad") is True and cap.get("displayport") is True and cap.get("hidpi") is True
